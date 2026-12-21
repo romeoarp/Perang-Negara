@@ -2,6 +2,9 @@ plugins {
     id 'com.android.application'
 }
 
+// Nomor build dari GitHub Actions, supaya setiap APK baru dikenali Android sebagai pembaruan.
+def runNumber = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+
 android {
     namespace 'id.wilayah.perangnegara'
     compileSdk 35
@@ -10,15 +13,28 @@ android {
         applicationId 'id.wilayah.perangnegara'
         minSdk 24
         targetSdk 35
-        versionCode 1
-        versionName '1.0'
+        versionCode runNumber
+        versionName "1.${runNumber}"
+    }
+
+    // Kunci tetap khusus game ini (bukan rahasia), agar APK baru bisa dipasang
+    // di atas versi lama tanpa uninstall.
+    signingConfigs {
+        tetap {
+            storeFile file('perangnegara.keystore')
+            storePassword 'perangnegara'
+            keyAlias 'perangnegara'
+            keyPassword 'perangnegara'
+        }
     }
 
     buildTypes {
+        debug {
+            signingConfig signingConfigs.tetap
+        }
         release {
             minifyEnabled false
-            // Untuk uji coba, APK release ditandatangani dengan kunci debug.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.tetap
         }
     }
 

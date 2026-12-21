@@ -19,14 +19,13 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
-      - uses: gradle/actions/setup-gradle@v4
-
-      - name: Build debug APK
+      - name: Build APK
+        shell: bash
         run: |
+          echo "ANDROID_HOME=$ANDROID_HOME" | tee build.log
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          set -o pipefail
+          ./gradlew assembleDebug --no-daemon --stacktrace 2>&1 | tee -a build.log
           cp app/build/outputs/apk/debug/app-debug.apk PerangNegara.apk
 
       - name: Simpan APK sebagai artifact
@@ -40,6 +39,21 @@ jobs:
         with:
           tag_name: apk-terbaru
           name: APK terbaru
-          body: APK otomatis dari commit ${{ github.sha }}. Unduh PerangNegara.apk di HP Android, lalu instal.
+          body: APK otomatis dari build nomor ${{ github.run_number }}. Unduh PerangNegara.apk di HP Android, lalu instal (bisa langsung menimpa versi lama).
           files: PerangNegara.apk
           make_latest: true
+
+      # Kalau gagal, simpan log error ke branch build-log agar mudah dibaca.
+      - name: Kirim log error ke branch build-log
+        if: failure()
+        shell: bash
+        run: |
+          { echo "Run ${{ github.run_number }} gagal pada commit ${{ github.sha }}"; echo; tail -n 400 build.log 2>/dev/null || echo "build.log tidak ada: gagal sebelum langkah build"; } > /tmp/build-log.txt
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout --orphan build-log
+          git rm -rqf . || true
+          cp /tmp/build-log.txt build-log.txt
+          git add build-log.txt
+          git commit -m "Log build gagal #${{ github.run_number }}"
+          git push -f origin build-log

@@ -13,7 +13,7 @@ Aktifkan **Settings → Pages → Deploy from a branch → `main` / root**, lalu
 
 ## APK Android
 Setiap push ke `main` otomatis membuat APK lewat GitHub Actions.
-Unduh `PerangNegara.apk` dari halaman **Releases** (rilis `apk-terbaru`), lalu instal di HP Android.
+Unduh `PerangNegara.apk` dari halaman **Releases** (rilis `apk-terbaru`), lalu instal di HP Android. APK baru bisa langsung dipasang di atas versi lama tanpa uninstall.
 Kamu perlu mengizinkan "instal dari sumber tidak dikenal".
 
 Untuk build sendiri: buka folder ini di Android Studio, lalu pilih **Build → Build APK(s)**.
