@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0b1d2a">
+<title>Perang Negara — Wilayah</title>
+<meta name="claude:search" content="Game strategi perang real-time di peta dunia asli: rebut negara mana pun dengan mengirim seluruh pasukan dari negaramu, lawan negara-negara AI yang cerdas. Peta Asia Tenggara, Eropa, atau Dunia dengan negara berwarna sesuai pemiliknya, pasukan berbaris di atas laut gelap. Mirip Risk, State.io atau Galcon, bisa dimainkan di HP Android.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=Saira:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--sea:#0b1d2a;--panel:#111a21;--line:#22313c;--ink:#edf2f5;--dim:#94a5b1;--you:#2f9bff;--red:#ff4b4b;--acc:#ffd23f}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--sea);color:var(--ink);font:16px/1.5 Saira,system-ui,sans-serif;overflow:hidden;display:grid;grid-template-rows:auto 1fr auto;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:600 15px Saira,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;cursor:pointer}
+button:hover{border-color:#3b4b58}button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.on{background:var(--ink);color:var(--sea);border-color:var(--ink)}
+h1,h2{font-family:"Saira Condensed",sans-serif;font-weight:800;line-height:1.05;margin:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;gap:10px;padding:6px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
+header h1{font-size:22px;white-space:nowrap}
+header h1 b{color:var(--you)}
+#power{flex:1;display:flex;height:22px;border-radius:6px;overflow:hidden;background:#071118}
+#power i{display:flex;align-items:center;justify-content:center;height:100%;transition:width .4s;font:600 12px "Saira Condensed",sans-serif;color:#fff;font-style:normal;white-space:nowrap;overflow:hidden;text-shadow:0 1px 2px #0008}
+#clock{font:600 15px "Saira Condensed",sans-serif;color:var(--dim)}
+.hb{display:flex;gap:6px}
+@media(max-width:560px){header h1{display:none}.hb button{padding:0 9px}}
+@media(max-height:460px){header,footer{padding:3px 10px}button{min-height:38px}header h1{font-size:18px}#zoom button{min-height:40px;width:40px}}
+</style>
+<header>
+  <h1>Perang <b>Negara</b></h1>
+  <div id="power" aria-label="Kekuatan tiap negara"></div>
+  <span id="clock">0:00</span>
+  <div class="hb">
+    <button id="bSpeed" title="Kecepatan">1×</button>
+    <button id="bPause" title="Jeda">Jeda</button>
+    <button id="bFull" title="Layar penuh">⛶</button>
+    <button id="bMenu">Menu</button>
+  </div>
+</header>
+
+<style>
+#stage{position:relative;overflow:hidden}
+canvas{position:absolute;inset:0;display:block;touch-action:none}
+.ov{position:absolute;inset:0;display:grid;place-items:center;background:rgba(4,10,15,.8);backdrop-filter:blur(3px);padding:14px;overflow:auto;z-index:2}
+.ov[hidden]{display:none}
+.card{width:min(620px,100%);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:20px;margin:auto}
+.card h2{font-size:40px}
+.card h2 b{color:var(--you)}
+.card p{color:var(--dim);margin:6px 0 12px}
+.opt{margin:12px 0}
+.opt label{display:block;font-size:13px;color:var(--dim);margin-bottom:6px}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{flex:1 1 0}
+#meSeg button{flex:1 1 30%}
+.go{width:100%;margin-top:14px;background:var(--you);border-color:var(--you);color:#fff;font-size:18px;min-height:52px}
+.how{margin:14px 0 0;padding:0;list-style:none;font-size:14px;color:var(--dim);display:grid;gap:4px}
+.how b{color:var(--ink)}
+.note{font-size:13px;color:var(--dim);margin-top:6px}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
+.stats div{background:#0a1218;border-radius:10px;padding:10px}
+.stats b{display:block;font:800 28px "Saira Condensed",sans-serif}
+.stats span{font-size:13px;color:var(--dim)}
+#zoom{position:absolute;right:10px;bottom:10px;display:grid;gap:6px;z-index:1}
+#zoom button{width:44px;font-size:20px;padding:0;background:rgba(17,26,33,.85)}
+</style>
+<main id="stage">
+  <canvas id="cv"></canvas>
+  <div id="zoom"><button id="zIn" aria-label="Perbesar">+</button><button id="zOut" aria-label="Perkecil">−</button><button id="zFit" aria-label="Lihat seluruh peta" style="font-size:14px">⤢</button></div>
+
+  <div class="ov" id="menu">
+    <div class="card">
+      <h2>Kuasai <b>peta</b>.</h2>
+      <p>Pilih negaramu, lalu serbu negara mana pun dengan seluruh pasukan. Setiap negara yang kamu kuasai melatih tentara baru. Kalahkan semua negara musuh untuk menang.</p>
+      <div class="opt"><label>Medan perang</label><div class="seg" id="mapSeg"></div></div>
+      <div class="opt"><label>Negaramu</label><div class="seg" id="meSeg"></div></div>
+      <div class="opt"><label>Jumlah negara musuh (AI)</label><div class="seg" id="aiSeg"></div><div class="note" id="foeNote"></div></div>
+      <div class="opt"><label>Kesulitan</label><div class="seg" id="diffSeg"></div><div class="note" id="diffNote"></div></div>
+      <button class="go" id="bStart">Mulai perang</button>
+      <button id="bBack" style="width:100%;margin-top:8px" hidden>Kembali ke perang yang sedang berjalan</button>
+      <ul class="how">
+        <li><b>Seret</b> dari negaramu ke negara mana pun untuk menyerang. Tidak ada batasan perbatasan, tapi makin jauh targetnya makin lama pasukan sampai.</li>
+        <li>Seret ke negaramu sendiri untuk <b>memindahkan pasukan</b>.</li>
+        <li>Pasukan <b>jalan kaki</b> bila targetnya satu daratan, <b>naik kapal</b> bila menyeberang laut, dan <b>naik pesawat</b> bila menyeberang jauh. Kapal sedikit lebih cepat, pesawat dua kali lebih cepat.</li>
+        <li>20 detik pertama adalah <b>gencatan senjata</b>: semua pihak hanya bisa merebut negara netral.</li>
+        <li><b>Ketuk</b> negaramu untuk memilih, lalu ketuk target. <b>Ketuk dua kali</b> atau tombol <b>Semua</b> untuk memilih semua.</li>
+        <li><b>Geser</b> peta untuk bergerak, <b>cubit</b> atau roda mouse untuk zoom.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="ov" id="end" hidden>
+    <div class="card">
+      <h2 id="endT"></h2>
+      <p id="endP"></p>
+      <div class="stats" id="endS"></div>
+      <button class="go" id="bAgain">Main lagi</button>
+      <button id="bMenu2" style="width:100%;margin-top:8px">Ganti negara atau peta</button>
+    </div>
+  </div>
+
+  <div class="ov" id="paused" hidden>
+    <div class="card" style="text-align:center;width:min(380px,100%)">
+      <h2>Dijeda</h2>
+      <p>Perang berhenti sampai kamu melanjutkan.</p>
+      <button class="go" id="bResume">Lanjutkan</button>
+    </div>
+  </div>
+</main>
+
+<style>
+footer{display:flex;align-items:center;gap:8px;padding:6px 12px;background:var(--panel);border-top:1px solid var(--line)}
+footer .seg{flex:0 0 auto;flex-wrap:nowrap}
+footer .seg button{min-width:50px;padding:0 8px}
+#hint{color:var(--dim);font-size:14px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#hint.warn{color:var(--acc)}
+@media(max-width:560px){#hint{display:none}footer{justify-content:space-between}}
+</style>
+<footer>
+  <div class="seg" id="pct"><button data-v=".25">25%</button><button data-v=".5">50%</button><button data-v=".75">75%</button><button data-v="1">100%</button></div>
+  <button id="bAll">Semua</button>
+  <span id="hint">Seret dari negara biru ke negara mana pun untuk menyerang.</span>
+</footer>
+
+<script src="maps.js"></script>
+<script>
+{
+const COL=['#6f7c86','#2f9bff','#ff4b4b','#ffae1f','#b56cff','#35c46a','#ff6fae'];
+const LAND='#2a343b';
+const PROD=[0,.45,.75,1.1,1.5],CAP=[0,40,70,110,160],RPX=[0,8,9.5,11,13];
+const GAR=[[0,0],[4,8],[9,15],[16,24],[25,34]];
+const DIFF={
+  normal:{label:'Normal',maxEta:6,think:1.8,actions:1,margin:5,reserve:.15,antic:0,defend:.5,evac:false,cons:.35,focus:1,noise:true,mult:1,timeW:2.2,
+    note:'AI bereaksi lambat dan kadang salah pilih target.'},
+  hard:{label:'Sulit',maxEta:8,think:1,actions:2,margin:3,reserve:.3,antic:.25,defend:1,evac:true,cons:1,focus:1.25,noise:false,mult:1,timeW:1.6,
+    note:'AI menghitung pasukan yang sedang berbaris, membela negara yang terancam, menyerbu negara yang baru kosong, dan menimbun pasukan di perbatasan.'},
+  brutal:{label:'Brutal',maxEta:10,think:.5,actions:3,margin:2,reserve:.35,antic:.35,defend:1,evac:true,cons:1,focus:1.4,noise:false,mult:1.15,timeW:1.2,
+    note:'Semua taktik Sulit, reaksi hampir instan, serangan gabungan dari banyak negara, dan produksi tentara AI +15%.'}
+};
+const MAPS=window.MAPS||[],M={};MAPS.forEach(m=>M[m.key]=m);
+
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d'),bg=document.createElement('canvas'),bctx=bg.getContext('2d');
+let cfg={map:'sea',me:'Indonesia',ai:3,diff:'hard',pct:1};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('perang-negara')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('perang-negara',JSON.stringify(cfg))}catch(e){}};
+
+let waves=[],map=null,nodes=[],fleets=[],fx=[],fac=[],players=2,time=0,running=false,paused=false,speed=1,ai={},fid=0;
+let stats={cap:0,peak:1},dirty=true,sel=new Set(),hover=-1,vw=1,vh=1,dpr=1;
+let cam={x:0,y:0,s:1,s0:1};
+
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const mult=o=>o>1?DIFF[cfg.diff].mult:1;
+const SPD=()=>map.speed*.72;
+const TRUCE=20;let truceSaid=false;
+const RAD=()=>Math.max(map.W,map.H)*.22;
+const pend=id=>{let p=0;for(const w of waves)if(w.from===id)p+=w.left;return p};
+// Kendaraan: jalan kaki bila jalurnya di darat, kapal bila menyeberang laut,
+// pesawat bila menyeberang laut jauh atau jaraknya sangat jauh.
+const MUL={foot:1,ship:1.25,air:2},CAPM={ship:8,air:6},VIA={foot:'jalan kaki',ship:'naik kapal',air:'naik pesawat'};
+function mode(a,b){
+  const m=map,key=Math.min(a.id,b.id)*4096+Math.max(a.id,b.id);
+  let v=m.modeC.get(key);if(v)return v;
+  const d=dist(a,b),k=m.mask,steps=Math.max(2,Math.ceil(d/2));
+  let run=0,maxRun=0;
+  for(let i=0;i<=steps;i++){
+    const x=Math.floor((a.x+(b.x-a.x)*i/steps)*k.ms),y=Math.floor((a.y+(b.y-a.y)*i/steps)*k.ms);
+    const land=x>=0&&y>=0&&x<k.w&&y<k.h&&k.a[y*k.w+x];
+    if(land)run=0;else{run+=d/steps;if(run>maxRun)maxRun=run}
+  }
+  v=maxRun>=10?(d>m.W*.25?'air':'ship'):(d>m.W*.4?'air':'foot');
+  m.modeC.set(key,v);return v;
+}
+const travel=(a,b)=>dist(a,b)/(SPD()*MUL[mode(a,b)]);
+const eta=f=>(f.len-f.d)/(SPD()*MUL[f.m||'foot']);
+
+/* ---------- warna ---------- */
+function mix(a,b,t){const p=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));const A=p(a),B=p(b);return'#'+A.map((v,i)=>Math.round(v+(B[i]-v)*t).toString(16).padStart(2,'0')).join('')}
+const FILL=COL.map((c,i)=>i?mix(LAND,c,.62):LAND);
+
+/* ---------- peta ---------- */
+function prepMap(key){
+  const m=M[key]||MAPS[0];
+  if(!m.paths){
+    m.paths=m.countries.map(c=>new Path2D(c.p));
+    const order=m.countries.map((c,i)=>i).sort((a,b)=>m.countries[b].g-m.countries[a].g);
+    const n=order.length;m.tier=[];
+    order.forEach((id,r)=>{const q=r/n;m.tier[id]=q<.08?4:q<.28?3:q<.63?2:1});
+    m.nb=m.countries.map(()=>[]);
+    for(const[a,b]of m.links){m.nb[a].push(b);m.nb[b].push(a)}
+    const ms=Math.min(1,900/m.W),c=document.createElement('canvas');
+    c.width=Math.ceil(m.W*ms);c.height=Math.ceil(m.H*ms);
+    const g=c.getContext('2d',{willReadFrequently:true});g.scale(ms,ms);g.fillStyle=g.strokeStyle='#fff';g.lineWidth=1.5;
+    for(const p of m.paths){g.fill(p);g.stroke(p)}
+    const px=g.getImageData(0,0,c.width,c.height).data,a=new Uint8Array(c.width*c.height);
+    for(let i=0;i<a.length;i++)a[i]=px[i*4+3]>100?1:0;
+    m.mask={ms,w:c.width,h:c.height,a};m.modeC=new Map();
+    m.grP=m.grat?new Path2D(m.grat):null;m.spP=m.sphere?new Path2D(m.sphere):null;
+  }
+  return m;
+}
+const majors=(m=map)=>m.majors.filter(n=>m.countries.some(c=>c.n===n));
+const idOf=name=>map.countries.findIndex(c=>c.n===name);
+
+function gen(){
+  map=prepMap(cfg.map);
+  const mj=majors();
+  if(!mj.includes(cfg.me))cfg.me=mj[0];
+  cfg.ai=Math.min(cfg.ai,mj.length-1);
+  players=cfg.ai+1;
+  nodes=map.countries.map((c,i)=>{
+    const t=map.tier[i],g=GAR[t];
+    return{id:i,x:c.x,y:c.y,tier:t,owner:0,n:Math.round(rnd(g[0],g[1])),prod:PROD[t],cap:CAP[t],nb:map.nb[i],flash:0,home:0};
+  });
+  fac=[{name:'Netral'}];
+  const names=[cfg.me,...mj.filter(n=>n!==cfg.me).slice(0,cfg.ai)];
+  names.forEach((nm,i)=>{const id=idOf(nm),n=nodes[id];n.owner=i+1;n.n=40;n.home=i+1;fac.push({name:nm,home:id})});
+  fleets=[];waves=[];fx=[];time=0;truceSaid=false;sel.clear();fid=0;stats={cap:0,peak:1};
+  ai={};for(let f=2;f<=players;f++)ai[f]={t:rnd(.8,1.6)};
+  running=true;paused=false;$('bPause').textContent='Jeda';
+  resize();fitCam(true);dirty=true;
+}
+
+/* ---------- kamera ---------- */
+function fitCam(focus){
+  const s0=Math.min(vw/map.W,vh/map.H);cam.s0=s0;
+  let s=s0;
+  if(focus){s=Math.min(Math.max(vw/map.W,vh/map.H),s0*(map.W>1200?2.6:2.2));}
+  cam.s=s;
+  const h=focus&&fac[1]?nodes[fac[1].home]:{x:map.W/2,y:map.H/2};
+  cam.x=h.x-vw/2/s;cam.y=h.y-vh/2/s;clampCam();dirty=true;
+}
+function clampCam(){
+  const s=cam.s,w=vw/s,h=vh/s;
+  cam.x=w>=map.W?(map.W-w)/2:Math.max(-w*.15,Math.min(map.W-w*.85,cam.x));
+  cam.y=h>=map.H?(map.H-h)/2:Math.max(-h*.15,Math.min(map.H-h*.85,cam.y));
+}
+function zoomAt(sx,sy,k){
+  const wx=sx/cam.s+cam.x,wy=sy/cam.s+cam.y;
+  cam.s=Math.max(cam.s0*.9,Math.min(cam.s0*12,cam.s*k));
+  cam.x=wx-sx/cam.s;cam.y=wy-sy/cam.s;clampCam();dirty=true;
+}
+const toW=(sx,sy)=>({x:sx/cam.s+cam.x,y:sy/cam.s+cam.y});
+const toS=n=>({x:(n.x-cam.x)*cam.s,y:(n.y-cam.y)*cam.s});
+const zr=()=>cam.s/cam.s0;
+const rpx=n=>RPX[n.tier]*Math.min(1.5,.8+.2*zr());
+
+function resize(){
+  const r=$('stage').getBoundingClientRect();
+  vw=Math.max(1,r.width);vh=Math.max(1,r.height);dpr=Math.min(2.5,window.devicePixelRatio||1);
+  for(const c of[cv,bg]){c.width=Math.round(vw*dpr);c.height=Math.round(vh*dpr)}
+  cv.style.width=vw+'px';cv.style.height=vh+'px';
+  if(map){const s0=cam.s0;cam.s0=Math.min(vw/map.W,vh/map.H);if(s0&&cam.s<cam.s0*.9)cam.s=cam.s0;clampCam()}
+  dirty=true;
+}
+addEventListener('resize',resize);
+
+/* ---------- inti permainan ---------- */
+// Pasukan tidak keluar sekaligus: mereka berbaris keluar sedikit demi sedikit
+// sampai semua yang diperintahkan sudah berangkat. Yang belum berangkat tetap menjaga negaranya.
+function launch(s,t,k){
+  k=Math.floor(k);if(k<1||s===t)return;
+  const md=mode(s,t),cap=md==='foot'?(k<=20?1:k<=60?2:3):CAPM[md],rate=Math.max(7,k/5);
+  waves.push({from:s.id,to:t.id,owner:s.owner,left:k,rate,m:md,cap,iv:Math.max(.1,cap/rate),acc:cap,t:0});IDX=null;
+}
+function emitWaves(dt){
+  for(const w of waves){
+    const s=nodes[w.from];
+    if(s.owner!==w.owner||s.n<1){w.left=0;continue}
+    w.t-=dt;
+    while(w.t<=0&&w.left>0){
+      w.t+=w.iv;w.acc+=w.rate*w.iv;
+      const k=Math.min(w.left,w.cap,Math.floor(w.acc),Math.floor(s.n));
+      if(k<1){if(s.n<1)w.left=0;break}
+      s.n-=k;w.left-=k;w.acc-=k;
+      fleets.push({id:fid++,from:s.id,to:w.to,owner:w.owner,n:k,m:w.m,d:0,len:Math.max(1,dist(s,nodes[w.to]))});
+    }
+  }
+  waves=waves.filter(w=>w.left>0);
+}
+function arrive(f){
+  const t=nodes[f.to];
+  if(t.owner===f.owner){t.n+=f.n;return}
+  t.n-=f.n;
+  if(t.n<0){
+    const old=t.owner;t.owner=f.owner;t.n=-t.n;t.flash=1;dirty=true;
+    fx.push({x:t.x,y:t.y,c:COL[f.owner],t:0});
+    if(f.owner===1){stats.cap++;if(old>1)toast(`Kamu merebut ${map.countries[t.id].n} dari ${fac[old].name}!`)}
+    if(old===1){sel.delete(t.id);toast(`${map.countries[t.id].n} jatuh ke tangan ${fac[f.owner].name}!`,true)}
+  }
+}
+function update(dt){
+  time+=dt;
+  if(!truceSaid&&time>=TRUCE){truceSaid=true;toast('Gencatan senjata berakhir. Perang dimulai!',true)}
+  for(const n of nodes){
+    if(n.owner>0){if(n.n<n.cap)n.n=Math.min(n.cap,n.n+n.prod*mult(n.owner)*dt);else n.n-=(n.n-n.cap)*.25*dt}
+    if(n.flash>0)n.flash=Math.max(0,n.flash-dt*1.2);
+  }
+  emitWaves(dt);
+  for(const f of fleets)f.d+=SPD()*MUL[f.m||'foot']*dt;
+  for(let i=0;i<fleets.length;i++){const a=fleets[i];if(a.n<=0)continue;
+    for(let j=i+1;j<fleets.length;j++){const b=fleets[j];
+      if(b.n<=0||a.owner===b.owner||a.from!==b.to||a.to!==b.from)continue;
+      if(a.d+b.d>=a.len){const m=Math.min(a.n,b.n);a.n-=m;b.n-=m;const p=fpos(a);fx.push({x:p.x,y:p.y,c:'#fff',t:.3});if(a.n<=0)break}
+    }
+  }
+  const keep=[];for(const f of fleets){if(f.n<=0)continue;if(f.d>=f.len)arrive(f);else keep.push(f)}fleets=keep;
+  for(const e of fx)e.t+=dt;fx=fx.filter(e=>e.t<1);
+  for(const f in ai){ai[f].t-=dt;if(ai[f].t<=0){aiThink(+f);ai[f].t=DIFF[cfg.diff].think*rnd(.8,1.2)}}
+  stats.peak=Math.max(stats.peak,nodes.filter(n=>n.owner===1).length);
+  checkEnd();
+}
+const alive=o=>nodes.some(n=>n.owner===o)||fleets.some(f=>f.owner===o);
+function checkEnd(){
+  if(!alive(1))return finish(false);
+  for(let f=2;f<=players;f++)if(alive(f))return;
+  finish(true);
+}
+function finish(win){
+  running=false;
+  const own=nodes.filter(n=>n.owner===1).length,tot=nodes.length;
+  $('endT').textContent=win?`${cfg.me} menang!`:`${cfg.me} jatuh.`;
+  $('endT').style.color=win?'var(--you)':'var(--red)';
+  $('endP').textContent=win?`Semua negara musuh (${fac.slice(2).map(f=>f.name).join(', ')}) sudah kamu taklukkan di tingkat ${DIFF[cfg.diff].label}.`
+    :`Negara terakhirmu direbut. Tips: rebut negara netral kecil di sekitarmu dulu, dan jangan kosongkan negara asalmu saat pasukan musuh ada di dekatmu.`;
+  const m=Math.floor(time/60),s=String(Math.floor(time%60)).padStart(2,'0');
+  $('endS').innerHTML=[[`${m}:${s}`,'Lama perang'],[stats.cap,'Negara direbut'],[`${Math.round(Math.max(own,0)/tot*100)}%`,'Peta dikuasai']]
+    .map(([b,t])=>`<div><b>${b}</b><span>${t}</span></div>`).join('');
+  $('end').hidden=false;
+}
+
+/* ---------- AI ---------- */
+// Indeks pasukan yang menuju tiap negara, dibuat sekali per giliran berpikir AI.
+let IDX=null,PEND=null;
+function buildIdx(){
+  IDX=new Map();PEND=new Map();
+  const put=(id,e)=>{let l=IDX.get(id);if(!l)IDX.set(id,l=[]);l.push(e)};
+  for(const f of fleets)put(f.to,[eta(f),f.owner,f.n]);
+  for(const w of waves){put(w.to,[travel(nodes[w.from],nodes[w.to])+w.left/w.rate,w.owner,w.left]);PEND.set(w.from,(PEND.get(w.from)||0)+w.left)}
+  for(const l of IDX.values())l.sort((a,b)=>a[0]-b[0]);
+}
+function simulate(t,T){
+  if(!IDX)buildIdx();
+  let owner=t.owner,cnt=Math.max(0,t.n-(PEND.get(t.id)||0)),now=0;
+  const ev=(IDX.get(t.id)||[]).filter(e=>e[0]<=T);
+  const grow=dt=>{if(owner>0&&cnt<t.cap)cnt=Math.min(t.cap,cnt+t.prod*mult(owner)*dt)};
+  for(const e of ev){grow(e[0]-now);now=e[0];if(e[1]===owner)cnt+=e[2];else{cnt-=e[2];if(cnt<0){owner=e[1];cnt=-cnt}}}
+  grow(T-now);return{owner,cnt};
+}
+function strength(o){let s=0;for(const n of nodes)if(n.owner===o)s+=n.n+n.prod*12;for(const f of fleets)if(f.owner===o)s+=f.n;return s}
+
+function aiThink(me){
+  const P=DIFF[cfg.diff];IDX=null;
+  const mine=nodes.filter(n=>n.owner===me);if(!mine.length)return;
+  const avail={},danger={};
+  for(const m of mine){
+    let dg=0;const R=RAD();for(const e of nodes)if(e.owner>0&&e.owner!==me){const d=dist(m,e);if(d<R)dg+=e.n*(1-d/R)}
+    for(const f of fleets)if(f.to===m.id&&f.owner!==me)dg+=f.n*.5;
+    for(const w of waves)if(w.to===m.id&&w.owner!==me)dg+=w.left*.5;
+    const free=m.n-pend(m.id);
+    danger[m.id]=dg;avail[m.id]=Math.max(0,Math.floor(free-Math.min(free,dg*P.reserve)-1));
+  }
+  let acts=P.actions;
+  // 1) pertahanan
+  if(Math.random()<P.defend)for(const m of mine){
+    const inc=fleets.filter(f=>f.to===m.id&&f.owner!==me).map(eta);
+    for(const w of waves)if(w.to===m.id&&w.owner!==me)inc.push(travel(nodes[w.from],m)+w.left/w.rate);
+    if(!inc.length)continue;
+    const T=Math.max(...inc)+.05,s=simulate(m,T);if(s.owner===me)continue;
+    const need=Math.ceil(s.cnt+2);
+    const helpers=mine.filter(h=>h!==m&&avail[h.id]>0&&travel(h,m)<=T+1.5).sort((a,b)=>dist(a,m)-dist(b,m));
+    let got=0;const plan=[];
+    for(const h of helpers){const k=Math.min(avail[h.id],need-got);plan.push([h,k]);got+=k;if(got>=need)break}
+    if(got>=need){for(const[h,k]of plan){launch(h,m,k);avail[h.id]-=k}acts--}
+    else if(P.evac)avail[m.id]=Math.floor(m.n-pend(m.id)-1);
+  }
+  // 2) serangan ke negara tetangga
+  let leader=0,ls=-1;
+  for(let o=1;o<=players;o++)if(o!==me){const s=strength(o)*(o===1?P.focus:1);if(s>ls){ls=s;leader=o}}
+  let bestFront=null;
+  while(acts-->0){
+    const cands=[],R=RAD();
+    for(const t of nodes){
+      if(t.owner===me||(time<TRUCE&&t.owner>0))continue;
+      const srcs=mine.filter(s=>avail[s.id]>=1&&travel(s,t)<=P.maxEta).sort((a,b)=>dist(a,t)-dist(b,t));
+      if(!srcs.length)continue;
+      let got=0,need=Infinity,maxE=0,ok=true;const plan=[];
+      for(const s of srcs){
+        maxE=Math.max(maxE,travel(s,t));
+        const st=simulate(t,maxE);if(st.owner===me){ok=false;break}
+        let reinf=0;if(st.owner>0&&P.antic)for(const o of nodes)if(o.owner===st.owner&&o!==t){const d=dist(o,t);if(d<R*.6)reinf+=o.n*(1-d/(R*.6))}
+        need=Math.ceil(st.cnt*1.05+P.margin+reinf*P.antic);
+        const k=Math.min(avail[s.id],Math.max(0,need-got));if(k>0){plan.push([s,k]);got+=k}
+        if(got>=need)break;
+      }
+      let val=t.prod*10+4;
+      if(t.owner>0)val*=1.6;if(t.owner===1)val*=P.focus;if(t.owner===leader)val*=1.2;if(t.home&&t.owner===t.home)val*=1.3;
+      let near=0;for(const m of mine)if(dist(m,t)<R*.5)near++;val*=1+.15*Math.min(near,4);
+      if(!ok)continue;
+      if(got<need||!plan.length){
+        // belum cukup: catat sebagai sasaran untuk menimbun pasukan
+        const sc=val/(need+5);if(isFinite(need)&&(!bestFront||sc>bestFront.sc))bestFront={sc,front:srcs[0]};
+        continue;
+      }
+      cands.push({t,plan,score:val/(need+maxE*P.timeW*3+5)});
+    }
+    if(!cands.length)break;
+    cands.sort((a,b)=>b.score-a.score);
+    const pick=P.noise?cands[Math.floor(Math.random()*Math.min(3,cands.length))]:cands[0];
+    for(const[s,k]of pick.plan){launch(s,pick.t,k);avail[s.id]-=k}
+  }
+  // 3) logistik: kirim pasukan dari pedalaman ke perbatasan
+  if(Math.random()<P.cons){
+    const R=RAD(),front=mine.filter(m=>nodes.some(o=>o.owner!==me&&dist(o,m)<R*.5));
+    if(front.length)for(const m of mine){
+      if(front.includes(m)||avail[m.id]<6)continue;
+      let tgt=bestFront&&Math.random()<.6?bestFront.front:null;
+      if(!tgt)tgt=front.slice().sort((a,b)=>(dist(a,m)-danger[a.id]*3)-(dist(b,m)-danger[b.id]*3))[0];
+      launch(m,tgt,avail[m.id]*.9);avail[m.id]=0;
+    }
+  }
+}
+
+/* ---------- gambar ---------- */
+function fpos(f){
+  const a=nodes[f.from],b=nodes[f.to],d=f.len,k=Math.min(f.d,f.len)/d;
+  return{x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,ux:(b.x-a.x)/d,uy:(b.y-a.y)/d};
+}
+function drawBg(){
+  const c=bctx,s=cam.s;
+  c.setTransform(dpr,0,0,dpr,0,0);
+  c.fillStyle='#08151f';c.fillRect(0,0,vw,vh);
+  c.setTransform(dpr*s,0,0,dpr*s,-cam.x*s*dpr,-cam.y*s*dpr);
+  if(map.spP){c.fillStyle='#0b1d2a';c.fill(map.spP)}else{c.fillStyle='#0b1d2a';c.fillRect(0,0,map.W,map.H)}
+  c.strokeStyle='rgba(120,170,200,.07)';c.lineWidth=1/s;
+  if(map.grP)c.stroke(map.grP);else{c.beginPath();for(let x=0;x<=map.W;x+=50){c.moveTo(x,0);c.lineTo(x,map.H)}for(let y=0;y<=map.H;y+=50){c.moveTo(0,y);c.lineTo(map.W,y)}c.stroke()}
+  // jalur laut
+  // negara
+  for(const n of nodes){c.fillStyle=FILL[n.owner];c.fill(map.paths[n.id])}
+  c.strokeStyle='#0a1720';c.lineWidth=1.1/s;
+  for(const n of nodes)c.stroke(map.paths[n.id]);
+  // batas faksi lebih tebal
+  for(const n of nodes)if(n.owner){c.strokeStyle=COL[n.owner];c.lineWidth=.8/s;c.globalAlpha=.55;c.stroke(map.paths[n.id]);c.globalAlpha=1}
+}
+const showName=n=>{const z=zr(),c=map.countries.length;if(c<25)return true;const th=c<60?[0,1.7,1.1,1,1]:[0,4.5,2.8,1.7,1];return z>=th[n.tier]};
+function draw(){
+  if(!map)return;
+  if(dirty){drawBg();dirty=false}
+  ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(bg,0,0);
+  const s=cam.s;
+  ctx.setTransform(dpr*s,0,0,dpr*s,-cam.x*s*dpr,-cam.y*s*dpr);
+  const px=v=>v/s;
+  // kilat saat direbut
+  for(const n of nodes)if(n.flash>0){ctx.fillStyle=`rgba(255,255,255,${n.flash*.45})`;ctx.fill(map.paths[n.id])}
+  // pilihan
+  const tsel=performance.now()/1000;
+  for(const id of sel){ctx.strokeStyle=`rgba(255,255,255,${.7+.3*Math.sin(tsel*5)})`;ctx.lineWidth=px(2.5);ctx.stroke(map.paths[id])}
+  if(hover>=0&&(drag?.mode==='send'||sel.size)){ctx.strokeStyle='rgba(255,255,255,.8)';ctx.lineWidth=px(2);ctx.stroke(map.paths[hover])}
+  // garis perintah
+  if(drag?.mode==='send'&&drag.moved){
+    const tgt=hover>=0?nodes[hover]:drag.w;
+    ctx.strokeStyle='rgba(255,255,255,.75)';ctx.lineWidth=px(2.5);ctx.setLineDash([px(8),px(6)]);ctx.beginPath();
+    for(const id of drag.src){const a=nodes[id];ctx.moveTo(a.x,a.y);ctx.lineTo(tgt.x,tgt.y)}
+    ctx.stroke();ctx.setLineDash([]);
+  }
+  // pasukan
+  ctx.lineJoin='round';
+  for(const f of fleets){
+    const p=fpos(f),c=COL[f.owner],m=f.m||'foot';
+    if(m==='foot'){
+      // satu saf tentara, berdiri tegak dan berjajar rapi tegak lurus arah jalan
+      const sp=px(6),qx=-p.uy,qy=p.ux,w=Math.min(f.n,3);
+      ctx.fillStyle=c;ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=px(.8);
+      ctx.beginPath();
+      for(let i=0;i<w;i++){
+        const o=(i-(w-1)/2)*sp,x=p.x+qx*o,y=p.y+qy*o;
+        ctx.moveTo(x+px(1.9),y-px(3.8));ctx.arc(x,y-px(3.8),px(1.9),0,7);
+        ctx.moveTo(x-px(1.7),y-px(1.6));ctx.rect(x-px(1.7),y-px(1.6),px(3.4),px(5));
+      }
+      ctx.fill();ctx.stroke();
+      continue;
+    }
+    const sc=px(1),ux=p.ux,uy=p.uy;
+    const shape=(pts,dx,dy)=>{ctx.beginPath();pts.forEach(([lx,ly],i)=>{const X=p.x+dx+(ux*lx-uy*ly)*sc,Y=p.y+dy+(uy*lx+ux*ly)*sc;i?ctx.lineTo(X,Y):ctx.moveTo(X,Y)});ctx.closePath()};
+    if(m==='ship'){
+      ctx.strokeStyle='rgba(255,255,255,.35)';ctx.lineWidth=px(1);
+      shape([[-7,2.5],[-17,6]],0,0);ctx.stroke();shape([[-7,-2.5],[-17,-6]],0,0);ctx.stroke();
+      shape([[9,0],[4.5,3.4],[-7.5,3.4],[-7.5,-3.4],[4.5,-3.4]],0,0);
+      ctx.fillStyle=c;ctx.fill();ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=px(.8);ctx.stroke();
+      shape([[1.5,1.5],[-4,1.5],[-4,-1.5],[1.5,-1.5]],0,0);ctx.fillStyle='#e8eef2';ctx.fill();
+    }else{
+      const P=[[10,0],[4,1.3],[1,8.5],[-1.6,8.5],[-1,1.3],[-6.5,1.3],[-8.5,4.2],[-10,4.2],[-9,0],[-10,-4.2],[-8.5,-4.2],[-6.5,-1.3],[-1,-1.3],[-1.6,-8.5],[1,-8.5],[4,-1.3]];
+      shape(P,px(4),px(6));ctx.fillStyle='rgba(0,0,0,.3)';ctx.fill();
+      shape(P,0,0);ctx.fillStyle=c;ctx.fill();ctx.strokeStyle='rgba(0,0,0,.6)';ctx.lineWidth=px(.8);ctx.stroke();
+    }
+    ctx.font=`700 ${px(10)}px Saira,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+    const tx=p.x-p.uy*px(11),ty=p.y+p.ux*px(11);
+    ctx.lineWidth=px(2.5);ctx.strokeStyle='rgba(0,0,0,.7)';ctx.strokeText(f.n,tx,ty);ctx.fillStyle='#fff';ctx.fillText(f.n,tx,ty);
+  }
+  // penanda negara
+  for(const n of nodes){
+    const r=px(rpx(n)),c=COL[n.owner];
+    ctx.fillStyle='#0b151c';ctx.beginPath();ctx.arc(n.x,n.y,r,0,7);ctx.fill();
+    ctx.strokeStyle=c;ctx.lineWidth=px(n.home?3:2);ctx.stroke();
+    if(n.owner){ctx.strokeStyle=c;ctx.globalAlpha=.7;ctx.lineWidth=px(2);ctx.beginPath();
+      ctx.arc(n.x,n.y,r+px(3),-Math.PI/2,-Math.PI/2+Math.PI*2*Math.min(1,n.n/n.cap));ctx.stroke();ctx.globalAlpha=1}
+    if(n.home&&n.owner===n.home){ctx.fillStyle=c;ctx.beginPath();ctx.arc(n.x+r*.75,n.y-r*.75,px(3.2),0,7);ctx.fill()}
+    ctx.font=`800 ${px(Math.max(11,rpx(n)*1.05))}px "Saira Condensed",sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle='#fff';ctx.fillText(Math.floor(n.n),n.x,n.y+px(1));
+    if(showName(n)){
+      ctx.font=`600 ${px(11)}px Saira,sans-serif`;const ny=n.y+r+px(9);
+      ctx.lineWidth=px(3);ctx.strokeStyle='rgba(5,12,18,.85)';ctx.strokeText(map.countries[n.id].n,n.x,ny);
+      ctx.fillStyle='#dfe8ee';ctx.fillText(map.countries[n.id].n,n.x,ny);
+    }
+  }
+  for(const e of fx){const k=e.t;ctx.strokeStyle=e.c;ctx.globalAlpha=Math.max(0,1-k);ctx.lineWidth=px(3);
+    ctx.beginPath();ctx.arc(e.x,e.y,px(8+k*40),0,7);ctx.stroke();ctx.globalAlpha=1}
+}
+
+function hud(){
+  if(!map)return;
+  let tot=0;const s=[];
+  for(let o=1;o<=players;o++){let v=0;for(const n of nodes)if(n.owner===o)v+=n.n;for(const f of fleets)if(f.owner===o)v+=f.n;s.push([o,v]);tot+=v}
+  $('power').innerHTML=s.map(([o,v])=>{const w=tot?v/tot*100:0;return`<i style="width:${w}%;background:${COL[o]}">${w>9?esc(fac[o].name):''}</i>`}).join('');
+  $('clock').textContent=running&&time<TRUCE?`Damai ${Math.ceil(TRUCE-time)}`:`${Math.floor(time/60)}:${String(Math.floor(time%60)).padStart(2,'0')}`;
+}
+const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let toastT=0;
+function toast(t,warn){const h=$('hint');h.textContent=t;h.classList.toggle('warn',!!warn);toastT=3.5}
+
+let last=performance.now(),hudT=0;
+function loop(t){
+  const dt=Math.min(.05,(t-last)/1000);last=t;
+  if(running&&!paused)update(dt*speed);
+  draw();
+  if((hudT-=dt)<=0){hud();hudT=.25}
+  if(toastT>0&&(toastT-=dt)<=0){$('hint').textContent='Seret dari negara biru ke negara mana pun untuk menyerang.';$('hint').classList.remove('warn')}
+  requestAnimationFrame(loop);
+}
+
+/* ---------- kendali ---------- */
+let drag=null,pts=new Map(),pinch=null,lastTap={id:-1,t:0};
+const local=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+function hitNode(sp){
+  let b=-1,bd=1e9;
+  for(const n of nodes){const q=toS(n),d=Math.hypot(q.x-sp.x,q.y-sp.y);if(d<rpx(n)+12&&d<bd){bd=d;b=n.id}}
+  if(b>=0)return b;
+  const w=toW(sp.x,sp.y);ctx.save();ctx.setTransform(1,0,0,1,0,0);
+  for(const n of nodes)if(ctx.isPointInPath(map.paths[n.id],w.x,w.y)){b=n.id;break}
+  ctx.restore();return b;
+}
+function order(src,to){
+  if(!running||paused)return false;
+  const t=nodes[to],name=map.countries[to].n;
+  if(time<TRUCE&&t.owner>1){toast(`Masih gencatan senjata ${Math.ceil(TRUCE-time)} detik lagi. Rebut negara netral dulu.`,true);return false}
+  let ids=[...src].filter(i=>i!==to&&nodes[i].owner===1);
+  if(!ids.length)return false;
+  let any=false;const via=new Set();
+  for(const i of ids){const s=nodes[i];const k=Math.floor((s.n-pend(i))*cfg.pct);if(k>=1){launch(s,t,k);any=true;via.add(VIA[mode(s,t)])}}
+  if(any)toast(`Pasukan berangkat ${[...via].join(' dan ')} menuju ${name}.`);
+  return any;
+}
+cv.addEventListener('pointerdown',e=>{
+  if(!map)return;
+  cv.setPointerCapture(e.pointerId);
+  const p=local(e);pts.set(e.pointerId,p);
+  if(pts.size===2){
+    const[a,b]=[...pts.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),s:cam.s,m:{x:(a.x+b.x)/2,y:(a.y+b.y)/2}};drag=null;return;
+  }
+  if(pts.size>2)return;
+  const id=running?hitNode(p):-1;
+  if(id>=0&&nodes[id].owner===1){
+    drag={mode:'send',start:id,src:sel.has(id)?new Set(sel):new Set([id]),p0:p,moved:false,w:toW(p.x,p.y)};
+  }else drag={mode:'pan',start:id,p0:p,cx:cam.x,cy:cam.y,moved:false};
+});
+cv.addEventListener('pointermove',e=>{
+  if(!map)return;
+  const p=local(e);
+  if(pts.has(e.pointerId))pts.set(e.pointerId,p);
+  if(pinch&&pts.size===2){
+    const[a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
+    const w=toW(pinch.m.x,pinch.m.y);
+    cam.s=Math.max(cam.s0*.9,Math.min(cam.s0*12,pinch.s*d/pinch.d));
+    cam.x=w.x-m.x/cam.s;cam.y=w.y-m.y/cam.s;pinch.m=m;pinch.s=cam.s;pinch.d=d;clampCam();dirty=true;return;
+  }
+  if(!drag){if(e.pointerType==='mouse'&&running)hover=hitNode(p);return}
+  if(Math.hypot(p.x-drag.p0.x,p.y-drag.p0.y)>9)drag.moved=true;
+  if(drag.mode==='pan'){
+    if(drag.moved){cam.x=drag.cx-(p.x-drag.p0.x)/cam.s;cam.y=drag.cy-(p.y-drag.p0.y)/cam.s;clampCam();dirty=true}
+  }else{
+    drag.w=toW(p.x,p.y);hover=hitNode(p);
+    if(drag.moved&&hover>=0&&nodes[hover].owner===1)drag.src.add(hover);
+    // geser kamera saat menyeret di tepi layar
+    const m=36,ex=p.x<m?-1:p.x>vw-m?1:0,ey=p.y<m?-1:p.y>vh-m?1:0;
+    if(ex||ey){cam.x+=ex*6/cam.s;cam.y+=ey*6/cam.s;clampCam();dirty=true}
+  }
+});
+function endPtr(e){
+  if(!pts.has(e.pointerId))return;
+  const p=local(e);pts.delete(e.pointerId);
+  if(pinch){if(pts.size<2)pinch=null;drag=null;return}
+  const d=drag;drag=null;if(!d)return;
+  if(e.pointerType!=='mouse')hover=-1;
+  if(!running||e.type==='pointercancel')return;
+  if(d.mode==='send'&&d.moved){const id=hitNode(p);if(id>=0){const src=new Set(d.src);src.delete(id);if(order(src,id))sel.clear()}return}
+  if(d.moved)return;
+  // ketukan
+  const id=hitNode(p),now=performance.now();
+  if(id<0){sel.clear();return}
+  const n=nodes[id];
+  if(n.owner===1){
+    if(lastTap.id===id&&now-lastTap.t<330){selectAll()}
+    else if(sel.size&&!sel.has(id)){if(order(sel,id))sel.clear();else sel.add(id)}
+    else if(sel.has(id))sel.delete(id);else sel.add(id);
+    lastTap={id,t:now};
+  }else if(sel.size){if(order(sel,id))sel.clear()}
+  else toast(`${map.countries[id].n}: ${Math.floor(n.n)} tentara, milik ${fac[n.owner]?.name||'Netral'}.`);
+}
+cv.addEventListener('pointerup',endPtr);cv.addEventListener('pointercancel',endPtr);
+cv.addEventListener('pointerleave',()=>{if(!drag)hover=-1});
+cv.addEventListener('wheel',e=>{e.preventDefault();const p=local(e);zoomAt(p.x,p.y,Math.exp(-e.deltaY*.0015))},{passive:false});
+$('zIn').onclick=()=>zoomAt(vw/2,vh/2,1.4);
+$('zOut').onclick=()=>zoomAt(vw/2,vh/2,1/1.4);
+$('zFit').onclick=()=>fitCam(false);
+function selectAll(){nodes.forEach(m=>m.owner===1&&sel.add(m.id))}
+$('bAll').onclick=()=>{if(running){selectAll();toast('Semua negaramu dipilih. Ketuk target untuk menyerbu dari semua negaramu.')}};
+
+function setPct(v){cfg.pct=v;save();document.querySelectorAll('#pct button').forEach(b=>b.classList.toggle('on',+b.dataset.v===v))}
+document.querySelectorAll('#pct button').forEach(b=>b.onclick=()=>setPct(+b.dataset.v));
+setPct(cfg.pct||1);
+
+function setPause(v){if(!running)return;paused=v;$('paused').hidden=!v;$('bPause').textContent=v?'Lanjut':'Jeda'}
+$('bPause').onclick=()=>setPause(!paused);
+$('bResume').onclick=()=>setPause(false);
+$('bSpeed').onclick=()=>{speed=speed===1?2:speed===2?3:1;$('bSpeed').textContent=speed+'×'};
+$('bFull').onclick=()=>{try{const d=document;if(d.fullscreenElement)d.exitFullscreen();else d.documentElement.requestFullscreen?.({navigationUI:'hide'})?.catch(()=>toast('Layar penuh tidak diizinkan di sini.',true))}catch(e){}};
+$('bMenu').onclick=()=>{if(running)paused=true;$('paused').hidden=true;showMenu()};
+$('bMenu2').onclick=()=>{$('end').hidden=true;showMenu()};
+$('bAgain').onclick=()=>{$('end').hidden=true;gen()};
+$('bBack').onclick=()=>{$('menu').hidden=true;setPause(false)};
+$('bStart').onclick=()=>{$('menu').hidden=true;save();gen()};
+
+function seg(el,items,cur,on){
+  $(el).innerHTML=items.map(([v,l])=>`<button data-v="${esc(v)}" class="${String(v)===String(cur)?'on':''}">${esc(l)}</button>`).join('');
+  $(el).querySelectorAll('button').forEach(b=>b.onclick=()=>{on(b.dataset.v);showMenu()});
+}
+function showMenu(){
+  $('menu').hidden=false;$('bBack').hidden=!running;
+  const mm=prepMap(cfg.map);
+  const mj=majors(mm);if(!mj.includes(cfg.me))cfg.me=mj[0];
+  const maxAi=Math.min(5,mj.length-1);if(cfg.ai>maxAi)cfg.ai=maxAi;
+  seg('mapSeg',MAPS.map(m=>[m.key,m.name]),cfg.map,v=>{cfg.map=v});
+  seg('meSeg',mj.map(n=>[n,n]),cfg.me,v=>{cfg.me=v});
+  seg('aiSeg',Array.from({length:maxAi},(_,i)=>[i+1,i+1]),cfg.ai,v=>{cfg.ai=+v});
+  seg('diffSeg',Object.entries(DIFF).map(([k,d])=>[k,d.label]),cfg.diff,v=>{cfg.diff=v});
+  $('foeNote').textContent='Musuh: '+mj.filter(n=>n!==cfg.me).slice(0,cfg.ai).join(', ')+'.';
+  $('diffNote').textContent=DIFF[cfg.diff].note;
+  if(!running){const r=running;gen();running=r;$('menu').hidden=false;sel.clear()}
+}
+
+addEventListener('keydown',e=>{
+  if(e.key===' '){e.preventDefault();setPause(!paused)}
+  else if('1234'.includes(e.key)&&e.key.length===1)setPct([.25,.5,.75,1][+e.key-1]);
+  else if(e.key==='a'||e.key==='A')selectAll();
+  else if(e.key==='Escape')sel.clear();
+  else if(e.key==='+'||e.key==='=')zoomAt(vw/2,vh/2,1.3);
+  else if(e.key==='-')zoomAt(vw/2,vh/2,1/1.3);
+});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!paused)setPause(true)});
+
+/* ---------- pulihkan permainan saat halaman dimuat ulang ---------- */
+window.claude?.hot?.snapshot?.(()=>running?{cfg,own:nodes.map(n=>[n.owner,Math.round(n.n*10)/10]),fleets,waves,time,stats,fac,players,fid}:{cfg});
+function start(d){
+  if(!MAPS.length){$('menu').querySelector('p').textContent='Data peta gagal dimuat.';return}
+  if(d&&d.cfg)Object.assign(cfg,d.cfg);
+  resize();
+  if(d&&d.own&&M[d.cfg?.map]){
+    gen();
+    d.own.forEach(([o,n],i)=>{if(nodes[i]){nodes[i].owner=o;nodes[i].n=n}});
+    ({fleets,time,stats,fac,players,fid}=d);waves=d.waves||[];
+    ai={};for(let f=2;f<=players;f++)ai[f]={t:rnd(.6,1.4)};
+    $('menu').hidden=true;dirty=true;setPause(true);
+  }else{running=false;showMenu()}
+  requestAnimationFrame(loop);
+}
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
