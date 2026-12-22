@@ -6,6 +6,7 @@ Game strategi perang real-time di peta dunia asli. Pilih negaramu, kirim seluruh
 - **Pasukan:** jalan kaki kalau satu daratan, naik kapal kalau menyeberang laut, dan naik pesawat kalau jauh.
 - **Lawan:** 1–5 negara AI, dengan tingkat Normal, Sulit, atau Brutal.
 - **Gencatan senjata:** 20 detik pertama hanya boleh merebut negara netral.
+- **Musik mars perang** yang makin ramai saat perang dimulai (tombol ♪ untuk mematikan).
 
 ## Main di browser
 Aktifkan **Settings → Pages → Deploy from a branch → `main` / root**, lalu buka

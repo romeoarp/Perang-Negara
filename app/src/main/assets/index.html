@@ -40,6 +40,7 @@ header h1 b{color:var(--you)}
   <div class="hb">
     <button id="bSpeed" title="Kecepatan">1×</button>
     <button id="bPause" title="Jeda">Jeda</button>
+    <button id="bMusic" title="Musik" aria-label="Musik">♪</button>
     <button id="bFull" title="Layar penuh">⛶</button>
     <button id="bMenu">Menu</button>
   </div>
@@ -85,11 +86,11 @@ canvas{position:absolute;inset:0;display:block;touch-action:none}
       <button class="go" id="bStart">Mulai perang</button>
       <button id="bBack" style="width:100%;margin-top:8px" hidden>Kembali ke perang yang sedang berjalan</button>
       <ul class="how">
-        <li><b>Seret</b> dari negaramu ke negara mana pun untuk menyerang. Tidak ada batasan perbatasan, tapi makin jauh targetnya makin lama pasukan sampai.</li>
+        <li><b>Seret</b> dari negaramu ke negara mana pun untuk menyerang. Hanya negara tempat jarimu mulai yang mengirim pasukan. Makin jauh targetnya, makin lama pasukan sampai.</li>
         <li>Seret ke negaramu sendiri untuk <b>memindahkan pasukan</b>.</li>
         <li>Pasukan <b>jalan kaki</b> bila targetnya satu daratan, <b>naik kapal</b> bila menyeberang laut, dan <b>naik pesawat</b> bila menyeberang jauh. Kapal sedikit lebih cepat, pesawat dua kali lebih cepat.</li>
         <li>20 detik pertama adalah <b>gencatan senjata</b>: semua pihak hanya bisa merebut negara netral.</li>
-        <li><b>Ketuk</b> negaramu untuk memilih, lalu ketuk target. <b>Ketuk dua kali</b> atau tombol <b>Semua</b> untuk memilih semua.</li>
+        <li><b>Ketuk</b> negaramu untuk memilih, lalu ketuk target. Tombol <b>Semua</b> memilih semua negaramu sekaligus.</li>
         <li><b>Geser</b> peta untuk bergerak, <b>cubit</b> atau roda mouse untuk zoom.</li>
       </ul>
     </div>
@@ -147,7 +148,7 @@ const MAPS=window.MAPS||[],M={};MAPS.forEach(m=>M[m.key]=m);
 
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d'),bg=document.createElement('canvas'),bctx=bg.getContext('2d');
-let cfg={map:'sea',me:'Indonesia',ai:3,diff:'hard',pct:1};
+let cfg={map:'sea',me:'Indonesia',ai:3,diff:'hard',pct:1,music:true};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('perang-negara')||'{}'))}catch(e){}
 const save=()=>{try{localStorage.setItem('perang-negara',JSON.stringify(cfg))}catch(e){}};
 
@@ -292,13 +293,14 @@ function arrive(f){
   if(t.n<0){
     const old=t.owner;t.owner=f.owner;t.n=-t.n;t.flash=1;dirty=true;
     fx.push({x:t.x,y:t.y,c:COL[f.owner],t:0});
-    if(f.owner===1){stats.cap++;if(old>1)toast(`Kamu merebut ${map.countries[t.id].n} dari ${fac[old].name}!`)}
-    if(old===1){sel.delete(t.id);toast(`${map.countries[t.id].n} jatuh ke tangan ${fac[f.owner].name}!`,true)}
+    if(f.owner===1){stats.cap++;Music.sfx('win');if(old>1)toast(`Kamu merebut ${map.countries[t.id].n} dari ${fac[old].name}!`)}
+    if(old===1){sel.delete(t.id);Music.sfx('lose');toast(`${map.countries[t.id].n} jatuh ke tangan ${fac[f.owner].name}!`,true)}
   }
 }
 function update(dt){
   time+=dt;
   if(!truceSaid&&time>=TRUCE){truceSaid=true;toast('Gencatan senjata berakhir. Perang dimulai!',true)}
+  Music.level=time<TRUCE?1:2;
   for(const n of nodes){
     if(n.owner>0){if(n.n<n.cap)n.n=Math.min(n.cap,n.n+n.prod*mult(n.owner)*dt);else n.n-=(n.n-n.cap)*.25*dt}
     if(n.flash>0)n.flash=Math.max(0,n.flash-dt*1.2);
@@ -324,7 +326,7 @@ function checkEnd(){
   finish(true);
 }
 function finish(win){
-  running=false;
+  running=false;Music.level=0;
   const own=nodes.filter(n=>n.owner===1).length,tot=nodes.length;
   $('endT').textContent=win?`${cfg.me} menang!`:`${cfg.me} jatuh.`;
   $('endT').style.color=win?'var(--you)':'var(--red)';
@@ -577,7 +579,8 @@ cv.addEventListener('pointerdown',e=>{
   if(pts.size>2)return;
   const id=running?hitNode(p):-1;
   if(id>=0&&nodes[id].owner===1){
-    drag={mode:'send',start:id,src:sel.has(id)?new Set(sel):new Set([id]),p0:p,moved:false,w:toW(p.x,p.y)};
+    // Menyeret hanya mengirim dari negara tempat jari mulai, tidak ada negara lain yang ikut.
+    drag={mode:'send',start:id,src:new Set([id]),p0:p,moved:false,w:toW(p.x,p.y)};
   }else drag={mode:'pan',start:id,p0:p,cx:cam.x,cy:cam.y,moved:false};
 });
 cv.addEventListener('pointermove',e=>{
@@ -596,7 +599,6 @@ cv.addEventListener('pointermove',e=>{
     if(drag.moved){cam.x=drag.cx-(p.x-drag.p0.x)/cam.s;cam.y=drag.cy-(p.y-drag.p0.y)/cam.s;clampCam();dirty=true}
   }else{
     drag.w=toW(p.x,p.y);hover=hitNode(p);
-    if(drag.moved&&hover>=0&&nodes[hover].owner===1)drag.src.add(hover);
     // geser kamera saat menyeret di tepi layar
     const m=36,ex=p.x<m?-1:p.x>vw-m?1:0,ey=p.y<m?-1:p.y>vh-m?1:0;
     if(ex||ey){cam.x+=ex*6/cam.s;cam.y+=ey*6/cam.s;clampCam();dirty=true}
@@ -616,8 +618,7 @@ function endPtr(e){
   if(id<0){sel.clear();return}
   const n=nodes[id];
   if(n.owner===1){
-    if(lastTap.id===id&&now-lastTap.t<330){selectAll()}
-    else if(sel.size&&!sel.has(id)){if(order(sel,id))sel.clear();else sel.add(id)}
+    if(sel.size&&!sel.has(id)){if(order(sel,id))sel.clear();else sel.add(id)}
     else if(sel.has(id))sel.delete(id);else sel.add(id);
     lastTap={id,t:now};
   }else if(sel.size){if(order(sel,id))sel.clear()}
@@ -636,7 +637,7 @@ function setPct(v){cfg.pct=v;save();document.querySelectorAll('#pct button').for
 document.querySelectorAll('#pct button').forEach(b=>b.onclick=()=>setPct(+b.dataset.v));
 setPct(cfg.pct||1);
 
-function setPause(v){if(!running)return;paused=v;$('paused').hidden=!v;$('bPause').textContent=v?'Lanjut':'Jeda'}
+function setPause(v){if(!running)return;paused=v;if(v)Music.stop();else if(cfg.music)Music.start();$('paused').hidden=!v;$('bPause').textContent=v?'Lanjut':'Jeda'}
 $('bPause').onclick=()=>setPause(!paused);
 $('bResume').onclick=()=>setPause(false);
 $('bSpeed').onclick=()=>{speed=speed===1?2:speed===2?3:1;$('bSpeed').textContent=speed+'×'};
@@ -645,7 +646,7 @@ $('bMenu').onclick=()=>{if(running)paused=true;$('paused').hidden=true;showMenu(
 $('bMenu2').onclick=()=>{$('end').hidden=true;showMenu()};
 $('bAgain').onclick=()=>{$('end').hidden=true;gen()};
 $('bBack').onclick=()=>{$('menu').hidden=true;setPause(false)};
-$('bStart').onclick=()=>{$('menu').hidden=true;save();gen()};
+$('bStart').onclick=()=>{$('menu').hidden=true;save();gen();Music.level=1;if(cfg.music)Music.start()};
 
 function seg(el,items,cur,on){
   $(el).innerHTML=items.map(([v,l])=>`<button data-v="${esc(v)}" class="${String(v)===String(cur)?'on':''}">${esc(l)}</button>`).join('');
@@ -673,7 +674,100 @@ addEventListener('keydown',e=>{
   else if(e.key==='+'||e.key==='=')zoomAt(vw/2,vh/2,1.3);
   else if(e.key==='-')zoomAt(vw/2,vh/2,1/1.3);
 });
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!paused)setPause(true)});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){Music.stop();if(running&&!paused)setPause(true)}});
+
+
+/* ---------- musik perang (dibuat langsung dengan Web Audio, tanpa file) ---------- */
+const Music={ac:null,out:null,on:false,level:0,step:0,next:0,timer:null,noise:null,
+  BPM:96,
+  CH:[[50,53,57],[46,50,53],[43,46,50],[45,49,52]],   // Dm  Bb  Gm  A
+  MEL:[[0,62,6],[6,65,2],[8,69,8],[16,67,4],[20,65,4],[24,62,8],
+       [32,65,6],[38,67,2],[40,70,8],[48,69,4],[52,67,4],[56,65,8],
+       [64,67,6],[70,70,2],[72,74,8],[80,72,4],[84,70,4],[88,67,8],
+       [96,69,6],[102,73,2],[104,76,8],[112,73,4],[116,69,4],[120,64,8]],
+  init(){
+    if(this.ac)return true;
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
+    try{this.ac=new AC()}catch(e){return false}
+    const c=this.ac,comp=c.createDynamicsCompressor();
+    this.out=c.createGain();this.out.gain.value=0;this.out.connect(comp);comp.connect(c.destination);
+    const b=c.createBuffer(1,c.sampleRate,c.sampleRate),d=b.getChannelData(0);
+    for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    this.noise=b;return true;
+  },
+  start(){
+    if(!cfg.music||!this.init())return;
+    const c=this.ac;c.resume?.();
+    if(this.on)return;
+    this.on=true;this.step=0;this.next=c.currentTime+.08;
+    this.out.gain.cancelScheduledValues(c.currentTime);this.out.gain.setTargetAtTime(.5,c.currentTime,.3);
+    this.timer=setInterval(()=>this.tick(),25);
+  },
+  stop(){
+    if(!this.on)return;this.on=false;clearInterval(this.timer);
+    const c=this.ac;this.out.gain.setTargetAtTime(0,c.currentTime,.15);
+  },
+  tick(){
+    const c=this.ac,dt=60/this.BPM/4;
+    while(this.next<c.currentTime+.2){this.play(this.step,this.next);this.next+=dt;this.step++}
+  },
+  hz:m=>440*Math.pow(2,(m-69)/12),
+  tone(type,f,t,dur,vol,cut){
+    const c=this.ac,o=c.createOscillator(),g=c.createGain(),fl=c.createBiquadFilter();
+    o.type=type;o.frequency.value=f;fl.type='lowpass';fl.frequency.setValueAtTime(cut,t);fl.frequency.exponentialRampToValueAtTime(Math.max(200,cut*.35),t+dur);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.02);g.gain.setValueAtTime(vol,t+dur*.7);g.gain.exponentialRampToValueAtTime(.0005,t+dur);
+    o.connect(fl);fl.connect(g);g.connect(this.out);o.start(t);o.stop(t+dur+.05);
+  },
+  pad(ch,t,dur){
+    for(const m of ch)for(const det of[-7,7]){
+      const c=this.ac,o=c.createOscillator(),g=c.createGain(),fl=c.createBiquadFilter();
+      o.type='sawtooth';o.frequency.value=this.hz(m);o.detune.value=det;fl.type='lowpass';fl.frequency.value=700;
+      g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.018,t+.6);g.gain.setValueAtTime(.018,t+dur-.5);g.gain.linearRampToValueAtTime(0,t+dur);
+      o.connect(fl);fl.connect(g);g.connect(this.out);o.start(t);o.stop(t+dur+.05);
+    }
+  },
+  kick(t,v){
+    const c=this.ac,o=c.createOscillator(),g=c.createGain();
+    o.frequency.setValueAtTime(130,t);o.frequency.exponentialRampToValueAtTime(42,t+.18);
+    g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.35);
+    o.connect(g);g.connect(this.out);o.start(t);o.stop(t+.4);
+  },
+  snare(t,v){
+    const c=this.ac,s=c.createBufferSource(),g=c.createGain(),f=c.createBiquadFilter();
+    s.buffer=this.noise;f.type='bandpass';f.frequency.value=1900;f.Q.value=.8;
+    g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+.14);
+    s.connect(f);f.connect(g);g.connect(this.out);s.start(t,Math.random()*.5);s.stop(t+.16);
+  },
+  play(st,t){
+    const L=this.level,bar=Math.floor(st/16),i=st%16,ph=st%128,chord=this.CH[Math.floor(ph/32)],dt=60/this.BPM/4;
+    if(i===0&&bar%2===0)this.pad(chord,t,dt*32);
+    // genderang mars
+    if(i===0||i===8)this.kick(t,L>=2?.9:.6);
+    if(L>=2&&i===14)this.kick(t,.5);
+    if(L>=1){
+      if(i===4||i===12)this.snare(t,.55);
+      else if(i===7||i===10||i===15)this.snare(t,.16);
+      if(bar%4===3&&i>=12)this.snare(t+dt/2,.22);
+    }
+    // bas berderap
+    if(L>=1&&i%2===0){const r=chord[0]-12,seq=[r,r,r+7,r,r,r+7,r+12,r+7];this.tone('sawtooth',this.hz(seq[i/2]),t,dt*1.6,.07,600)}
+    // terompet melodi saat perang
+    if(L>=2)for(const[at,m,len]of this.MEL)if(at===ph){this.tone('sawtooth',this.hz(m),t,dt*len,.05,2400);this.tone('square',this.hz(m-12),t,dt*len,.025,1500)}
+  },
+  sfx(kind){
+    if(!this.on)return;const c=this.ac,t=c.currentTime+.01;
+    if(kind==='win'){[62,66,69,74].forEach((m,i)=>this.tone('sawtooth',this.hz(m),t+i*.07,.3,.06,3000))}
+    else{[57,56,53].forEach((m,i)=>this.tone('sawtooth',this.hz(m),t+i*.11,.35,.06,1500))}
+  }
+};
+function setMusic(v){
+  cfg.music=v;save();$('bMusic').classList.toggle('on',v);$('bMusic').setAttribute('aria-pressed',v);
+  if(v)Music.start();else Music.stop();
+}
+$('bMusic').onclick=()=>setMusic(!cfg.music);
+$('bMusic').classList.toggle('on',cfg.music);
+// Browser hanya mengizinkan suara setelah sentuhan pertama.
+addEventListener('pointerdown',()=>{if(cfg.music&&!Music.on)Music.start()},{once:true,capture:true});
 
 /* ---------- pulihkan permainan saat halaman dimuat ulang ---------- */
 window.claude?.hot?.snapshot?.(()=>running?{cfg,own:nodes.map(n=>[n.owner,Math.round(n.n*10)/10]),fleets,waves,time,stats,fac,players,fid}:{cfg});
