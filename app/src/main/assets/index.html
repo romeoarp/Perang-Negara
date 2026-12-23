@@ -30,13 +30,13 @@ header h1 b{color:var(--you)}
 #power i{display:flex;align-items:center;justify-content:center;height:100%;transition:width .4s;font:600 12px "Saira Condensed",sans-serif;color:#fff;font-style:normal;white-space:nowrap;overflow:hidden;text-shadow:0 1px 2px #0008}
 #clock{font:600 15px "Saira Condensed",sans-serif;color:var(--dim)}
 .hb{display:flex;gap:6px}
-@media(max-width:560px){header h1{display:none}.hb button{padding:0 9px}}
+@media(max-width:600px){header{flex-wrap:wrap;row-gap:6px}header h1{display:none}#power{flex:1 1 100%;order:-1;height:24px}#clock{flex:1}.hb button{padding:0 10px}}
 @media(max-height:460px){header,footer{padding:3px 10px}button{min-height:38px}header h1{font-size:18px}#zoom button{min-height:40px;width:40px}}
 </style>
 <header>
   <h1>Perang <b>Negara</b></h1>
   <div id="power" aria-label="Kekuatan tiap negara"></div>
-  <span id="clock">0:00</span>
+  <span id="clock">Hari 1</span>
   <div class="hb">
     <button id="bSpeed" title="Kecepatan">1×</button>
     <button id="bPause" title="Jeda">Jeda</button>
@@ -90,7 +90,8 @@ canvas{position:absolute;inset:0;display:block;touch-action:none}
         <li><b>Seret</b> dari negaramu ke negara mana pun untuk menyerang. Hanya negara tempat jarimu mulai yang mengirim pasukan. Makin jauh targetnya, makin lama pasukan sampai.</li>
         <li>Seret ke negaramu sendiri untuk <b>memindahkan pasukan</b>.</li>
         <li>Pasukan <b>jalan kaki</b> bila targetnya satu daratan, <b>naik kapal</b> bila menyeberang laut, dan <b>naik pesawat</b> bila menyeberang jauh. Kapal sedikit lebih cepat, pesawat dua kali lebih cepat.</li>
-        <li>20 detik pertama adalah <b>gencatan senjata</b>: semua pihak hanya bisa merebut negara netral.</li>
+        <li>Waktu berjalan dalam hari: 1 detik = 1 jam. <b>Hari pertama adalah gencatan senjata</b> untuk semua pihak, termasuk AI: hanya wilayah netral yang boleh direbut, dan pasukan yang masuk wilayah pihak lain akan pulang.</li>
+        <li>Kirim lagi dari wilayah yang sama ke sasaran lain untuk <b>mengalihkan serangan</b>: pasukan yang masih berjalan ikut berbelok.</li>
         <li><b>Ketuk</b> negaramu untuk memilih, lalu ketuk target. Tombol <b>Semua</b> memilih semua negaramu sekaligus.</li>
         <li><b>Geser</b> peta untuk bergerak, <b>cubit</b> atau roda mouse untuk zoom.</li>
       </ul>
@@ -137,13 +138,15 @@ const COL=['#6f7c86','#2f9bff','#ff4b4b','#ffae1f','#b56cff','#35c46a','#ff6fae'
 const LAND='#2a343b';
 const PROD=[0,.45,.75,1.1,1.5],CAP=[0,40,70,110,160],RPX=[0,8,9.5,11,13];
 const GAR=[[0,0],[4,8],[9,15],[16,24],[25,34]];
+// Setiap AI bermain seperti satu orang: satu perintah per giliran, dari satu wilayah,
+// dengan pilihan persen yang sama seperti tombol pemain. Tidak ada bonus produksi.
 const DIFF={
-  normal:{label:'Normal',maxEta:6,think:1.8,actions:1,margin:5,reserve:.15,antic:0,defend:.5,evac:false,cons:.35,focus:1,noise:true,mult:1,timeW:2.2,
-    note:'AI bereaksi lambat dan kadang salah pilih target.'},
-  hard:{label:'Sulit',maxEta:8,think:1,actions:2,margin:3,reserve:.3,antic:.25,defend:1,evac:true,cons:1,focus:1.25,noise:false,mult:1,timeW:1.6,
-    note:'AI menghitung pasukan yang sedang berbaris, membela negara yang terancam, menyerbu negara yang baru kosong, dan menimbun pasukan di perbatasan.'},
-  brutal:{label:'Brutal',maxEta:10,think:.5,actions:3,margin:2,reserve:.35,antic:.35,defend:1,evac:true,cons:1,focus:1.4,noise:false,mult:1.15,timeW:1.2,
-    note:'Semua taktik Sulit, reaksi hampir instan, serangan gabungan dari banyak negara, dan produksi tentara AI +15%.'}
+  normal:{label:'Normal',maxEta:7,think:3.2,margin:5,reserve:.2,antic:0,defend:.5,cons:.4,focus:1,noise:true,mult:1,timeW:2.2,
+    note:'AI berpikir lambat (satu perintah tiap ±3 jam waktu game) dan kadang salah pilih target.'},
+  hard:{label:'Sulit',maxEta:9,think:2.2,margin:3,reserve:.35,antic:.25,defend:1,cons:1,focus:1.15,noise:false,mult:1,timeW:1.6,
+    note:'AI menghitung pasukan yang sedang berbaris, membela wilayah yang terancam, menyerbu wilayah yang baru kosong, dan menimbun pasukan di garis depan. Satu perintah tiap ±2 jam.'},
+  brutal:{label:'Brutal',maxEta:11,think:1.5,margin:2,reserve:.4,antic:.35,defend:1,cons:1,focus:1.25,noise:false,mult:1,timeW:1.2,
+    note:'Semua taktik Sulit dengan perhitungan paling teliti, satu perintah tiap ±1,5 jam. Aturannya tetap sama dengan pemain: tanpa bonus.'}
 };
 const MAPS=window.MAPS||[],M={};MAPS.forEach(m=>M[m.key]=m);
 
@@ -161,7 +164,8 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const rnd=(a,b)=>a+Math.random()*(b-a);
 const mult=o=>o>1?DIFF[cfg.diff].mult:1;
 const SPD=()=>map.speed*.72;
-const TRUCE=20;let truceSaid=false;
+const TRUCE=24;let truceSaid=false;   // 1 detik game = 1 jam; gencatan senjata 1 hari
+const DAY=t=>Math.floor((t+6)/24)+1,HOUR=t=>Math.floor((t+6)%24);
 const RAD=()=>Math.max(map.W,map.H)*.22;
 const pend=id=>{let p=0;for(const w of waves)if(w.from===id)p+=w.left;return p};
 // Kendaraan: jalan kaki bila jalurnya di darat, kapal bila menyeberang laut,
@@ -296,14 +300,24 @@ function emitWaves(dt){
       const k=Math.min(w.left,w.cap,Math.floor(w.acc),Math.floor(s.n));
       if(k<1){if(s.n<1)w.left=0;break}
       s.n-=k;w.left-=k;w.acc-=k;
-      fleets.push({id:fid++,from:s.id,to:w.to,owner:w.owner,n:k,m:w.m,d:0,len:Math.max(1,dist(s,nodes[w.to]))});
+      fleets.push({id:fid++,from:s.id,src:s.id,to:w.to,owner:w.owner,n:k,m:w.m,d:0,len:Math.max(1,dist(s,nodes[w.to]))});
     }
   }
   waves=waves.filter(w=>w.left>0);
 }
+// Belokkan pasukan yang sedang berjalan ke sasaran baru, mulai dari posisinya sekarang.
+function turn(f,t){const p=fpos(f);f.sx=p.x;f.sy=p.y;f.from=-1;f.to=t.id;f.d=0;f.len=Math.max(1,Math.hypot(t.x-p.x,t.y-p.y))}
 function arrive(f){
   const t=nodes[f.to];
-  if(t.owner===f.owner){t.n+=f.n;return}
+  if(t.owner===f.owner){t.n+=f.n;return false}
+  // Gencatan senjata berlaku untuk semua: pasukan yang tiba di wilayah pihak lain pulang lagi.
+  if(time<TRUCE&&t.owner>0){
+    const own=nodes.filter(n=>n.owner===f.owner).sort((a,b)=>dist(a,t)-dist(b,t));
+    const home=f.src!=null&&nodes[f.src]?.owner===f.owner?nodes[f.src]:own[0];
+    if(!home)return false;
+    turn(f,home);if(f.owner===1)toast(`Gencatan senjata: pasukanmu tidak boleh masuk ${map.countries[t.id].n}, mereka kembali.`,true);
+    return true;
+  }
   t.n-=f.n;
   if(t.n<0){
     const old=t.owner;t.owner=f.owner;t.n=-t.n;t.flash=1;dirty=true;
@@ -311,10 +325,11 @@ function arrive(f){
     if(f.owner===1){stats.cap++;Music.sfx('win');if(old>1)toast(`Kamu merebut ${map.countries[t.id].n} dari ${fac[old].name}!`)}
     if(old===1){sel.delete(t.id);Music.sfx('lose');toast(`${map.countries[t.id].n} jatuh ke tangan ${fac[f.owner].name}!`,true)}
   }
+  return false;
 }
 function update(dt){
   time+=dt;
-  if(!truceSaid&&time>=TRUCE){truceSaid=true;toast('Gencatan senjata berakhir. Perang dimulai!',true)}
+  if(!truceSaid&&time>=TRUCE){truceSaid=true;toast('Gencatan senjata 1 hari berakhir. Perang dimulai!',true)}
   Music.level=time<TRUCE?1:2;
   for(const n of nodes){
     if(n.owner>0){if(n.n<n.cap)n.n=Math.min(n.cap,n.n+n.prod*mult(n.owner)*dt);else n.n-=(n.n-n.cap)*.25*dt}
@@ -328,7 +343,7 @@ function update(dt){
       if(a.d+b.d>=a.len){const m=Math.min(a.n,b.n);a.n-=m;b.n-=m;const p=fpos(a);fx.push({x:p.x,y:p.y,c:'#fff',t:.3});if(a.n<=0)break}
     }
   }
-  const keep=[];for(const f of fleets){if(f.n<=0)continue;if(f.d>=f.len)arrive(f);else keep.push(f)}fleets=keep;
+  const keep=[];for(const f of fleets){if(f.n<=0)continue;if(f.d>=f.len){if(arrive(f))keep.push(f)}else keep.push(f)}fleets=keep;
   for(const e of fx)e.t+=dt;fx=fx.filter(e=>e.t<1);
   for(const f in ai){ai[f].t-=dt;if(ai[f].t<=0){aiThink(+f);ai[f].t=DIFF[cfg.diff].think*rnd(.8,1.2)}}
   stats.peak=Math.max(stats.peak,nodes.filter(n=>n.owner===1).length);
@@ -347,8 +362,7 @@ function finish(win){
   $('endT').style.color=win?'var(--you)':'var(--red)';
   $('endP').textContent=win?`Semua negara musuh (${fac.slice(2).map(f=>f.name).join(', ')}) sudah kamu taklukkan di tingkat ${DIFF[cfg.diff].label}.`
     :`Negara terakhirmu direbut. Tips: rebut negara netral kecil di sekitarmu dulu, dan jangan kosongkan negara asalmu saat pasukan musuh ada di dekatmu.`;
-  const m=Math.floor(time/60),s=String(Math.floor(time%60)).padStart(2,'0');
-  $('endS').innerHTML=[[`${m}:${s}`,'Lama perang'],[stats.cap,'Negara direbut'],[`${Math.round(Math.max(own,0)/tot*100)}%`,'Peta dikuasai']]
+  $('endS').innerHTML=[[`${Math.floor(time/24)} hari`,'Lama perang'],[stats.cap,'Negara direbut'],[`${Math.round(Math.max(own,0)/tot*100)}%`,'Peta dikuasai']]
     .map(([b,t])=>`<div><b>${b}</b><span>${t}</span></div>`).join('');
   $('end').hidden=false;
 }
@@ -376,83 +390,68 @@ function strength(o){let s=0;for(const n of nodes)if(n.owner===o)s+=n.n+n.prod*1
 function aiThink(me){
   const P=DIFF[cfg.diff];IDX=null;
   const mine=nodes.filter(n=>n.owner===me);if(!mine.length)return;
-  const avail={},danger={};
+  const R=RAD(),PCT=[.25,.5,.75,1],truce=time<TRUCE;
+  const free=m=>Math.max(0,Math.floor(m.n-pend(m.id)));
+  const danger={},keep={};
   for(const m of mine){
-    let dg=0;const R=RAD();for(const e of nodes)if(e.owner>0&&e.owner!==me){const d=dist(m,e);if(d<R)dg+=e.n*(1-d/R)}
+    let dg=0;for(const e of nodes)if(e.owner>0&&e.owner!==me){const d=dist(m,e);if(d<R)dg+=e.n*(1-d/R)}
     for(const f of fleets)if(f.to===m.id&&f.owner!==me)dg+=f.n*.5;
     for(const w of waves)if(w.to===m.id&&w.owner!==me)dg+=w.left*.5;
-    const free=m.n-pend(m.id);
-    const home=m.home===me,rs=dg*P.reserve*(home?1.7:1)+(home?6:0);
-    danger[m.id]=dg;avail[m.id]=Math.max(0,Math.floor(free-Math.min(free,rs)-1));
+    danger[m.id]=dg;const home=m.home===me;
+    keep[m.id]=truce?0:dg*P.reserve*(home?1.7:1)+(home?6:0);
   }
-  let acts=P.actions;
-  // 1) pertahanan
+  // pakai tombol persen terkecil yang cukup, dan tetap sisakan penjaga
+  const choose=(s,need)=>{const f=free(s);for(const p of PCT){const k=Math.floor(f*p);if(k>=need&&f-k>=keep[s.id])return k}return 0};
+  let best=null,front=null;
+  const consider=(sc,s,t,k)=>{if(P.noise)sc*=rnd(.6,1.4);if(k>=1&&(!best||sc>best.sc))best={sc,s,t,k}};
+  // 1) bela wilayah yang akan jatuh
   if(Math.random()<P.defend)for(const m of mine){
     const inc=fleets.filter(f=>f.to===m.id&&f.owner!==me).map(eta);
     for(const w of waves)if(w.to===m.id&&w.owner!==me)inc.push(travel(nodes[w.from],m)+w.left/w.rate);
     if(!inc.length)continue;
-    const T=Math.max(...inc)+.05,s=simulate(m,T);if(s.owner===me)continue;
-    const need=Math.ceil(s.cnt+2);
-    const helpers=mine.filter(h=>h!==m&&avail[h.id]>0&&travel(h,m)<=T+1.5).sort((a,b)=>dist(a,m)-dist(b,m));
-    let got=0;const plan=[];
-    for(const h of helpers){const k=Math.min(avail[h.id],need-got);plan.push([h,k]);got+=k;if(got>=need)break}
-    if(got>=need){for(const[h,k]of plan){launch(h,m,k);avail[h.id]-=k}acts--}
-    else if(P.evac)avail[m.id]=Math.floor(m.n-pend(m.id)-1);
+    const T=Math.max(...inc)+.05,st=simulate(m,T);if(st.owner===me)continue;
+    const need=Math.ceil(st.cnt+2);
+    for(const h of mine){
+      if(h===m||dist(h,m)>R*1.5||travel(h,m)>T+1)continue;
+      const k=choose(h,need);if(k)consider((m.prod*10+4)*(m.home===me?4:2.5)/(need+5),h,m,k);
+    }
   }
-  // 2) serangan ke negara tetangga
+  // 2) serang: satu wilayah asal, satu sasaran
   let leader=0,ls=-1;
-  for(let o=1;o<=players;o++)if(o!==me){const s=strength(o)*(o===1?P.focus:1);if(s>ls){ls=s;leader=o}}
-  let bestFront=null;
-  while(acts-->0){
-    const cands=[],R=RAD();
-    for(const t of nodes){
-      if(t.owner===me||(time<TRUCE&&t.owner>0))continue;
-      // hanya wilayah yang dekat dengan sasaran yang ikut menyerang
-      const srcs=mine.filter(s=>avail[s.id]>=2&&travel(s,t)<=P.maxEta&&dist(s,t)<=R*1.3).sort((a,b)=>dist(a,t)-dist(b,t)).slice(0,4);
-      if(!srcs.length)continue;
-      let got=0,need=Infinity,maxE=0,ok=true;const plan=[];
-      for(const s of srcs){
-        maxE=Math.max(maxE,travel(s,t));
-        const st=simulate(t,maxE);if(st.owner===me){ok=false;break}
-        let reinf=0;if(st.owner>0&&P.antic)for(const o of nodes)if(o.owner===st.owner&&o!==t){const d=dist(o,t);if(d<R*.6)reinf+=o.n*(1-d/(R*.6))}
-        need=Math.ceil(st.cnt*1.05+P.margin+reinf*P.antic);
-        const k=Math.min(avail[s.id],Math.max(0,need-got));if(k>0){plan.push([s,k]);got+=k}
-        if(got>=need)break;
-      }
-      let val=t.prod*10+4;
-      if(t.owner>0)val*=1.6;if(t.owner===1)val*=P.focus;if(t.owner===leader)val*=1.2;if(t.home&&t.owner===t.home)val*=1.3;
-      let near=0,dmin=1e9;for(const m of mine){const d=dist(m,t);if(d<R*.5)near++;if(d<dmin)dmin=d}
-      val*=1+.15*Math.min(near,4);
-      // serangan masuk akal: sasaran dekat jauh lebih diutamakan daripada yang jauh
-      val/=1+(dmin/(R*.25))**2;
-      if(!ok)continue;
-      if(got<need||!plan.length){
-        // belum cukup: catat sebagai sasaran untuk menimbun pasukan
-        const sc=val/(need+5);if(isFinite(need)&&(!bestFront||sc>bestFront.sc))bestFront={sc,front:srcs[0]};
-        continue;
-      }
-      cands.push({t,plan,score:val/(need+maxE*P.timeW*3+5)});
-    }
-    if(!cands.length)break;
-    cands.sort((a,b)=>b.score-a.score);
-    const pick=P.noise?cands[Math.floor(Math.random()*Math.min(3,cands.length))]:cands[0];
-    for(const[s,k]of pick.plan){launch(s,pick.t,k);avail[s.id]-=k}
-  }
-  // 3) logistik: kirim pasukan dari pedalaman ke perbatasan
-  if(Math.random()<P.cons){
-    const R=RAD(),front=mine.filter(m=>nodes.some(o=>o.owner!==me&&dist(o,m)<R*.5));
-    if(front.length)for(const m of mine){
-      if(front.includes(m)||avail[m.id]<6)continue;
-      let tgt=bestFront&&Math.random()<.6?bestFront.front:null;
-      if(!tgt)tgt=front.slice().sort((a,b)=>(dist(a,m)-danger[a.id]*3)-(dist(b,m)-danger[b.id]*3))[0];
-      launch(m,tgt,avail[m.id]*.9);avail[m.id]=0;
+  for(let o=1;o<=players;o++)if(o!==me){const v=strength(o)*(o===1?P.focus:1);if(v>ls){ls=v;leader=o}}
+  for(const t of nodes){
+    if(t.owner===me||(truce&&t.owner>0))continue;
+    let val=t.prod*10+4;
+    if(t.owner>0)val*=1.6;if(t.owner===1)val*=P.focus;if(t.owner===leader)val*=1.2;if(t.home&&t.owner===t.home)val*=1.3;
+    let near=0,dmin=1e9;for(const m of mine){const d=dist(m,t);if(d<R*.5)near++;if(d<dmin)dmin=d}
+    val*=1+.15*Math.min(near,4);
+    val/=1+(dmin/(R*.25))**2;   // sasaran dekat diutamakan
+    for(const s of mine){
+      if(dist(s,t)>R*1.3)continue;
+      const e=travel(s,t);if(e>P.maxEta)continue;
+      const st=simulate(t,e);if(st.owner===me)break;
+      let reinf=0;if(st.owner>0&&P.antic)for(const o of nodes)if(o.owner===st.owner&&o!==t){const d=dist(o,t);if(d<R*.6)reinf+=o.n*(1-d/(R*.6))}
+      const need=Math.ceil(st.cnt*1.05+P.margin+reinf*P.antic);
+      const k=choose(s,need);
+      if(k)consider(val/(need+e*P.timeW*3+5),s,t,k);
+      else{const sc=val/(need+5);if(!front||sc>front.sc)front={sc,s,t}}
     }
   }
+  // 3) kalau belum ada serangan yang layak: pindahkan pasukan dari belakang ke garis depan
+  if(!best&&Math.random()<P.cons){
+    const fr=mine.filter(m=>nodes.some(o=>o.owner!==me&&dist(o,m)<R*.5));
+    const rear=mine.filter(m=>!fr.includes(m)&&danger[m.id]===0&&free(m)>=12).sort((a,b)=>free(b)-free(a))[0];
+    if(rear&&fr.length){
+      const tgt=front&&front.s!==rear?front.s:fr.slice().sort((a,b)=>dist(a,rear)-dist(b,rear))[0];
+      if(tgt&&tgt!==rear)best={s:rear,t:tgt,k:Math.floor(free(rear)*.75)};
+    }
+  }
+  if(best)launch(best.s,best.t,best.k);
 }
 
 /* ---------- gambar ---------- */
 function fpos(f){
-  const a=nodes[f.from],b=nodes[f.to],d=f.len,k=Math.min(f.d,f.len)/d;
+  const a=f.sx!=null?{x:f.sx,y:f.sy}:nodes[f.from],b=nodes[f.to],d=f.len,k=Math.min(f.d,f.len)/d;
   return{x:a.x+(b.x-a.x)*k,y:a.y+(b.y-a.y)*k,ux:(b.x-a.x)/d,uy:(b.y-a.y)/d};
 }
 function drawBg(){
@@ -460,9 +459,11 @@ function drawBg(){
   c.setTransform(dpr,0,0,dpr,0,0);
   c.fillStyle='#08151f';c.fillRect(0,0,vw,vh);
   c.setTransform(dpr*s,0,0,dpr*s,-cam.x*s*dpr,-cam.y*s*dpr);
-  if(map.spP){c.fillStyle='#0b1d2a';c.fill(map.spP)}else{c.fillStyle='#0b1d2a';c.fillRect(0,0,map.W,map.H)}
+  // laut memenuhi seluruh layar (tidak ada pita hitam di HP posisi tegak)
+  const x0=Math.floor(cam.x/50)*50,y0=Math.floor(cam.y/50)*50,x1=cam.x+vw/s,y1=cam.y+vh/s;
+  if(map.spP){c.fillStyle='#0b1d2a';c.fill(map.spP)}else{c.fillStyle='#0b1d2a';c.fillRect(cam.x,cam.y,vw/s,vh/s)}
   c.strokeStyle='rgba(120,170,200,.07)';c.lineWidth=1/s;
-  if(map.grP)c.stroke(map.grP);else{c.beginPath();for(let x=0;x<=map.W;x+=50){c.moveTo(x,0);c.lineTo(x,map.H)}for(let y=0;y<=map.H;y+=50){c.moveTo(0,y);c.lineTo(map.W,y)}c.stroke()}
+  if(map.grP)c.stroke(map.grP);else{c.beginPath();for(let x=x0;x<=x1;x+=50){c.moveTo(x,y0);c.lineTo(x,y1)}for(let y=y0;y<=y1;y+=50){c.moveTo(x0,y);c.lineTo(x1,y)}c.stroke()}
   // jalur laut
   // negara
   for(const n of nodes){c.fillStyle=FILL[n.owner];c.fill(map.paths[n.id])}
@@ -476,6 +477,7 @@ function draw(){
   if(!map)return;
   if(dirty){drawBg();dirty=false}
   ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(bg,0,0);
+  if(running||time>0){const h=(time+6)%24,dark=Math.max(0,-Math.cos((h-13)/24*Math.PI*2))*.32;if(dark>.01){ctx.fillStyle=`rgba(2,8,24,${dark})`;ctx.fillRect(0,0,cv.width,cv.height)}}
   const s=cam.s;
   ctx.setTransform(dpr*s,0,0,dpr*s,-cam.x*s*dpr,-cam.y*s*dpr);
   const px=v=>v/s;
@@ -551,7 +553,7 @@ function hud(){
   let tot=0;const s=[];
   for(let o=1;o<=players;o++){let v=0;for(const n of nodes)if(n.owner===o)v+=n.n;for(const f of fleets)if(f.owner===o)v+=f.n;s.push([o,v]);tot+=v}
   $('power').innerHTML=s.map(([o,v])=>{const w=tot?v/tot*100:0;return`<i style="width:${w}%;background:${COL[o]}">${w>9?esc(fac[o].name):''}</i>`}).join('');
-  $('clock').textContent=running&&time<TRUCE?`Damai ${Math.ceil(TRUCE-time)}`:`${Math.floor(time/60)}:${String(Math.floor(time%60)).padStart(2,'0')}`;
+  $('clock').textContent=running&&time<TRUCE?`Damai ${Math.ceil(TRUCE-time)} jam`:`Hari ${DAY(time)} · ${String(HOUR(time)).padStart(2,'0')}.00`;
 }
 const esc=t=>String(t).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let toastT=0;
@@ -581,12 +583,21 @@ function hitNode(sp){
 function order(src,to){
   if(!running||paused)return false;
   const t=nodes[to],name=map.countries[to].n;
-  if(time<TRUCE&&t.owner>1){toast(`Masih gencatan senjata ${Math.ceil(TRUCE-time)} detik lagi. Rebut negara netral dulu.`,true);return false}
+  if(time<TRUCE&&t.owner>1){toast(`Masih gencatan senjata ${Math.ceil(TRUCE-time)} jam lagi. Rebut wilayah netral dulu.`,true);return false}
   let ids=[...src].filter(i=>i!==to&&nodes[i].owner===1);
   if(!ids.length)return false;
-  let any=false;const via=new Set();
-  for(const i of ids){const s=nodes[i];const k=Math.floor((s.n-pend(i))*cfg.pct);if(k>=1){launch(s,t,k);any=true;via.add(VIA[mode(s,t)])}}
-  if(any)toast(`Pasukan berangkat ${[...via].join(' dan ')} menuju ${name}.`);
+  let any=false,moved=0;const via=new Set(),old=new Set();
+  for(const i of ids){
+    const s=nodes[i];
+    // Alihkan serangan yang masih berjalan dari wilayah ini ke sasaran baru.
+    for(const w of waves)if(w.owner===1&&w.from===i&&w.to!==to){old.add(w.to);w.to=to;w.m=mode(s,t);w.cap=w.m==='foot'?(w.left<=20?1:w.left<=60?2:3):CAPM[w.m];w.iv=Math.max(.1,w.cap/w.rate);moved+=w.left;IDX=null}
+    for(const f of fleets)if(f.owner===1&&f.src===i&&f.to!==to){old.add(f.to);turn(f,t);moved+=f.n}
+    const k=Math.floor((s.n-pend(i))*cfg.pct);
+    if(k>=1){launch(s,t,k);via.add(VIA[mode(s,t)])}
+    if(k>=1||moved)any=true;
+  }
+  if(moved)toast(`Serangan ke ${[...old].map(i=>map.countries[i].n).join(', ')} dialihkan ke ${name} (${moved} tentara).`);
+  else if(any)toast(`Pasukan berangkat ${[...via].join(' dan ')} menuju ${name}.`);
   return any;
 }
 cv.addEventListener('pointerdown',e=>{

@@ -7,7 +7,11 @@ Game strategi perang real-time di peta dunia asli. Pilih negaramu, kirim seluruh
 - Data peta dari Natural Earth (domain publik).
 - **Pasukan:** jalan kaki kalau satu daratan, naik kapal kalau menyeberang laut, dan naik pesawat kalau jauh.
 - **Lawan:** 1–5 negara AI, dengan tingkat Normal, Sulit, atau Brutal.
-- **Gencatan senjata:** 20 detik pertama hanya boleh merebut negara netral.
+- **Waktu dalam hari:** 1 detik = 1 jam, lengkap dengan siang dan malam.
+- **Gencatan senjata hari pertama** untuk semua pihak, termasuk AI.
+- **AI bermain seperti satu orang:** satu perintah per giliran, dari satu wilayah, dengan pilihan 25/50/75/100% yang sama seperti pemain, tanpa bonus.
+- **Alihkan serangan:** kirim lagi dari wilayah yang sama ke sasaran lain, maka pasukan yang sedang berjalan ikut berbelok.
+- Aplikasi Android dikunci ke posisi tegak (potret).
 - **Musik mars perang** yang makin ramai saat perang dimulai (tombol ♪ untuk mematikan).
 
 ## Main di browser
