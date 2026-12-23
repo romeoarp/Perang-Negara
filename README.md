@@ -2,7 +2,9 @@
 
 Game strategi perang real-time di peta dunia asli. Pilih negaramu, kirim seluruh pasukan ke negara lain, dan kalahkan negara-negara AI yang cerdas.
 
-- **Peta:** Asia Tenggara & Pasifik, Eropa, atau Dunia (data Natural Earth lewat `world-atlas`).
+- **Peta kawasan:** Asia Tenggara & Pasifik, Eropa, atau Dunia.
+- **Perang dalam satu negara:** 17 negara dipecah per provinsi atau negara bagian (Indonesia, Malaysia, Amerika Serikat, Tiongkok, India, Brasil, Australia, Jepang, Jerman, Kanada, Meksiko, Korea Selatan, Arab Saudi, Mesir, Nigeria, Afrika Selatan, Argentina).
+- Data peta dari Natural Earth (domain publik).
 - **Pasukan:** jalan kaki kalau satu daratan, naik kapal kalau menyeberang laut, dan naik pesawat kalau jauh.
 - **Lawan:** 1–5 negara AI, dengan tingkat Normal, Sulit, atau Brutal.
 - **Gencatan senjata:** 20 detik pertama hanya boleh merebut negara netral.

@@ -59,7 +59,7 @@ canvas{position:absolute;inset:0;display:block;touch-action:none}
 .opt label{display:block;font-size:13px;color:var(--dim);margin-bottom:6px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{flex:1 1 0}
-#meSeg button{flex:1 1 30%}
+#meSeg button,#cSeg button{flex:1 1 30%}
 .go{width:100%;margin-top:14px;background:var(--you);border-color:var(--you);color:#fff;font-size:18px;min-height:52px}
 .how{margin:14px 0 0;padding:0;list-style:none;font-size:14px;color:var(--dim);display:grid;gap:4px}
 .how b{color:var(--ink)}
@@ -79,8 +79,9 @@ canvas{position:absolute;inset:0;display:block;touch-action:none}
     <div class="card">
       <h2>Kuasai <b>peta</b>.</h2>
       <p>Pilih negaramu, lalu serbu negara mana pun dengan seluruh pasukan. Setiap negara yang kamu kuasai melatih tentara baru. Kalahkan semua negara musuh untuk menang.</p>
-      <div class="opt"><label>Medan perang</label><div class="seg" id="mapSeg"></div></div>
-      <div class="opt"><label>Negaramu</label><div class="seg" id="meSeg"></div></div>
+      <div class="opt"><label>Medan perang: kawasan</label><div class="seg" id="mapSeg"></div></div>
+      <div class="opt"><label>Atau perang di dalam satu negara (per provinsi / negara bagian)</label><div class="seg" id="cSeg"></div></div>
+      <div class="opt"><label id="meLbl">Negaramu</label><div class="seg" id="meSeg"></div></div>
       <div class="opt"><label>Jumlah negara musuh (AI)</label><div class="seg" id="aiSeg"></div><div class="note" id="foeNote"></div></div>
       <div class="opt"><label>Kesulitan</label><div class="seg" id="diffSeg"></div><div class="note" id="diffNote"></div></div>
       <button class="go" id="bStart">Mulai perang</button>
@@ -126,7 +127,7 @@ footer .seg button{min-width:50px;padding:0 8px}
 <footer>
   <div class="seg" id="pct"><button data-v=".25">25%</button><button data-v=".5">50%</button><button data-v=".75">75%</button><button data-v="1">100%</button></div>
   <button id="bAll">Semua</button>
-  <span id="hint">Seret dari negara biru ke negara mana pun untuk menyerang.</span>
+  <span id="hint">Seret dari wilayah biru ke wilayah mana pun untuk menyerang.</span>
 </footer>
 
 <script src="maps.js"></script>
@@ -207,6 +208,18 @@ function prepMap(key){
   }
   return m;
 }
+// Lawan dipilih yang letaknya menyebar dari pemain dan satu sama lain,
+// jadi tiap pihak punya wilayah sendiri untuk tumbuh sebelum saling berhadapan.
+function pickFoes(m,me,k){
+  const mj=majors(m),pos=n=>m.countries[m.countries.findIndex(c=>c.n===n)];
+  const chosen=[me],left=mj.filter(n=>n!==me);
+  while(chosen.length<=k&&left.length){
+    let best=0,bd=-1;
+    left.forEach((n,i)=>{const p=pos(n);const d=Math.min(...chosen.map(c=>{const q=pos(c);return Math.hypot(p.x-q.x,p.y-q.y)}));if(d>bd){bd=d;best=i}});
+    chosen.push(left.splice(best,1)[0]);
+  }
+  return chosen.slice(1);
+}
 const majors=(m=map)=>m.majors.filter(n=>m.countries.some(c=>c.n===n));
 const idOf=name=>map.countries.findIndex(c=>c.n===name);
 
@@ -221,8 +234,10 @@ function gen(){
     return{id:i,x:c.x,y:c.y,tier:t,owner:0,n:Math.round(rnd(g[0],g[1])),prod:PROD[t],cap:CAP[t],nb:map.nb[i],flash:0,home:0};
   });
   fac=[{name:'Netral'}];
-  const names=[cfg.me,...mj.filter(n=>n!==cfg.me).slice(0,cfg.ai)];
-  names.forEach((nm,i)=>{const id=idOf(nm),n=nodes[id];n.owner=i+1;n.n=40;n.home=i+1;fac.push({name:nm,home:id})});
+  const names=[cfg.me,...pickFoes(map,cfg.me,cfg.ai)];
+  names.forEach((nm,i)=>{const id=idOf(nm),n=nodes[id];n.owner=i+1;n.n=40;n.home=i+1;
+    // ibu kota setiap pihak minimal setara wilayah besar, supaya awal permainan adil
+    n.prod=Math.max(n.prod,PROD[3]);n.cap=Math.max(n.cap,CAP[3]);fac.push({name:nm,home:id})});
   fleets=[];waves=[];fx=[];time=0;truceSaid=false;sel.clear();fid=0;stats={cap:0,peak:1};
   ai={};for(let f=2;f<=players;f++)ai[f]={t:rnd(.8,1.6)};
   running=true;paused=false;$('bPause').textContent='Jeda';
@@ -367,7 +382,8 @@ function aiThink(me){
     for(const f of fleets)if(f.to===m.id&&f.owner!==me)dg+=f.n*.5;
     for(const w of waves)if(w.to===m.id&&w.owner!==me)dg+=w.left*.5;
     const free=m.n-pend(m.id);
-    danger[m.id]=dg;avail[m.id]=Math.max(0,Math.floor(free-Math.min(free,dg*P.reserve)-1));
+    const home=m.home===me,rs=dg*P.reserve*(home?1.7:1)+(home?6:0);
+    danger[m.id]=dg;avail[m.id]=Math.max(0,Math.floor(free-Math.min(free,rs)-1));
   }
   let acts=P.actions;
   // 1) pertahanan
@@ -391,7 +407,8 @@ function aiThink(me){
     const cands=[],R=RAD();
     for(const t of nodes){
       if(t.owner===me||(time<TRUCE&&t.owner>0))continue;
-      const srcs=mine.filter(s=>avail[s.id]>=1&&travel(s,t)<=P.maxEta).sort((a,b)=>dist(a,t)-dist(b,t));
+      // hanya wilayah yang dekat dengan sasaran yang ikut menyerang
+      const srcs=mine.filter(s=>avail[s.id]>=2&&travel(s,t)<=P.maxEta&&dist(s,t)<=R*1.3).sort((a,b)=>dist(a,t)-dist(b,t)).slice(0,4);
       if(!srcs.length)continue;
       let got=0,need=Infinity,maxE=0,ok=true;const plan=[];
       for(const s of srcs){
@@ -404,7 +421,10 @@ function aiThink(me){
       }
       let val=t.prod*10+4;
       if(t.owner>0)val*=1.6;if(t.owner===1)val*=P.focus;if(t.owner===leader)val*=1.2;if(t.home&&t.owner===t.home)val*=1.3;
-      let near=0;for(const m of mine)if(dist(m,t)<R*.5)near++;val*=1+.15*Math.min(near,4);
+      let near=0,dmin=1e9;for(const m of mine){const d=dist(m,t);if(d<R*.5)near++;if(d<dmin)dmin=d}
+      val*=1+.15*Math.min(near,4);
+      // serangan masuk akal: sasaran dekat jauh lebih diutamakan daripada yang jauh
+      val/=1+(dmin/(R*.25))**2;
       if(!ok)continue;
       if(got<need||!plan.length){
         // belum cukup: catat sebagai sasaran untuk menimbun pasukan
@@ -543,7 +563,7 @@ function loop(t){
   if(running&&!paused)update(dt*speed);
   draw();
   if((hudT-=dt)<=0){hud();hudT=.25}
-  if(toastT>0&&(toastT-=dt)<=0){$('hint').textContent='Seret dari negara biru ke negara mana pun untuk menyerang.';$('hint').classList.remove('warn')}
+  if(toastT>0&&(toastT-=dt)<=0){$('hint').textContent='Seret dari wilayah biru ke wilayah mana pun untuk menyerang.';$('hint').classList.remove('warn')}
   requestAnimationFrame(loop);
 }
 
@@ -657,11 +677,13 @@ function showMenu(){
   const mm=prepMap(cfg.map);
   const mj=majors(mm);if(!mj.includes(cfg.me))cfg.me=mj[0];
   const maxAi=Math.min(5,mj.length-1);if(cfg.ai>maxAi)cfg.ai=maxAi;
-  seg('mapSeg',MAPS.map(m=>[m.key,m.name]),cfg.map,v=>{cfg.map=v});
+  seg('mapSeg',MAPS.filter(m=>m.group!=='negara').map(m=>[m.key,m.name]),cfg.map,v=>{cfg.map=v});
+  seg('cSeg',MAPS.filter(m=>m.group==='negara').map(m=>[m.key,m.name]),cfg.map,v=>{cfg.map=v});
+  $('meLbl').textContent=mm.group==='negara'?`Wilayahmu di ${mm.name}`:'Negaramu';
   seg('meSeg',mj.map(n=>[n,n]),cfg.me,v=>{cfg.me=v});
   seg('aiSeg',Array.from({length:maxAi},(_,i)=>[i+1,i+1]),cfg.ai,v=>{cfg.ai=+v});
   seg('diffSeg',Object.entries(DIFF).map(([k,d])=>[k,d.label]),cfg.diff,v=>{cfg.diff=v});
-  $('foeNote').textContent='Musuh: '+mj.filter(n=>n!==cfg.me).slice(0,cfg.ai).join(', ')+'.';
+  $('foeNote').textContent='Musuh: '+pickFoes(mm,cfg.me,cfg.ai).join(', ')+'.';
   $('diffNote').textContent=DIFF[cfg.diff].note;
   if(!running){const r=running;gen();running=r;$('menu').hidden=false;sel.clear()}
 }
