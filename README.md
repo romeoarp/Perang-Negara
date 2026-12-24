@@ -25,6 +25,9 @@ Kamu perlu mengizinkan "instal dari sumber tidak dikenal".
 
 Untuk build sendiri: buka folder ini di Android Studio, lalu pilih **Build → Build APK(s)**.
 
+## Pembaruan otomatis
+Setiap kali dibuka (dan ada internet), aplikasi memeriksa `version.json` di rilis `apk-terbaru`. Kalau ada versi yang lebih baru, aplikasi menawarkan **Perbarui**, mengunduh APK-nya, lalu membuka pemasang Android. Pertama kali, Android akan meminta izin "Instal aplikasi tidak dikenal" untuk Perang Negara.
+
 ## Struktur
 - `app/src/main/assets/index.html`: seluruh game (HTML + JavaScript).
 - `app/src/main/assets/maps.js`: data peta negara.
