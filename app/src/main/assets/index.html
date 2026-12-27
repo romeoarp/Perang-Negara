@@ -59,10 +59,20 @@ canvas{position:absolute;inset:0;display:block;touch-action:none}
 .opt label{display:block;font-size:13px;color:var(--dim);margin-bottom:6px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{flex:1 1 0}
-#meSeg button,#cSeg button,#kSeg button{flex:1 1 30%}
+#meSeg button,#mapSeg button{flex:1 1 30%}
+.modes{display:grid;gap:8px}
+.modes button{display:grid;text-align:left;padding:12px 16px;min-height:64px;gap:2px}
+.modes b{font:800 22px "Saira Condensed",sans-serif}
+.modes span{font-weight:400;font-size:14px;color:var(--dim)}
+.modes button:hover{border-color:var(--you)}
+.card h3{font:800 28px "Saira Condensed",sans-serif;margin:6px 0 12px}
+.back{min-height:40px;padding:0 12px;font-size:14px}
+.wide{width:100%;margin-top:8px}
+details.how{margin-top:14px;font-size:14px;color:var(--dim)}
+details.how summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:32px}
+details.how ul{margin:6px 0 0;padding-left:18px;display:grid;gap:4px}
+details.how b{color:var(--ink)}
 .go{width:100%;margin-top:14px;background:var(--you);border-color:var(--you);color:#fff;font-size:18px;min-height:52px}
-.how{margin:14px 0 0;padding:0;list-style:none;font-size:14px;color:var(--dim);display:grid;gap:4px}
-.how b{color:var(--ink)}
 .note{font-size:13px;color:var(--dim);margin-top:6px}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0}
 .stats div{background:#0a1218;border-radius:10px;padding:10px}
@@ -77,25 +87,41 @@ canvas{position:absolute;inset:0;display:block;touch-action:none}
 
   <div class="ov" id="menu">
     <div class="card">
-      <h2>Kuasai <b>peta</b>.</h2>
-      <p>Pilih negaramu, lalu serbu negara mana pun dengan seluruh pasukan. Setiap negara yang kamu kuasai melatih tentara baru. Kalahkan semua negara musuh untuk menang.</p>
-      <div class="opt"><label>Medan perang: kawasan</label><div class="seg" id="mapSeg"></div></div>
-      <div class="opt"><label>Atau perang di dalam satu negara (per provinsi / negara bagian)</label><div class="seg" id="cSeg"></div></div>
-      <div class="opt"><label>Atau perang kota (kota-kota asli di Indonesia)</label><div class="seg" id="kSeg"></div></div>
-      <div class="opt"><label id="meLbl">Negaramu</label><div class="seg" id="meSeg"></div></div>
-      <div class="opt"><label>Jumlah negara musuh (AI)</label><div class="seg" id="aiSeg"></div><div class="note" id="foeNote"></div></div>
-      <div class="opt"><label>Kesulitan</label><div class="seg" id="diffSeg"></div><div class="note" id="diffNote"></div></div>
-      <button class="go" id="bStart">Mulai perang</button>
-      <button id="bBack" style="width:100%;margin-top:8px" hidden>Kembali ke perang yang sedang berjalan</button>
-      <ul class="how">
-        <li><b>Seret</b> dari negaramu ke negara mana pun untuk menyerang. Hanya negara tempat jarimu mulai yang mengirim pasukan. Makin jauh targetnya, makin lama pasukan sampai.</li>
-        <li>Seret ke negaramu sendiri untuk <b>memindahkan pasukan</b>.</li>
-        <li>Pasukan <b>jalan kaki</b> bila targetnya satu daratan, <b>naik kapal</b> bila menyeberang laut, dan <b>naik pesawat</b> bila menyeberang jauh. Kapal sedikit lebih cepat, pesawat dua kali lebih cepat.</li>
-        <li>Waktu berjalan dalam hari: 1 detik = 1 jam. <b>Hari pertama adalah gencatan senjata</b> untuk semua pihak, termasuk AI: hanya wilayah netral yang boleh direbut, dan pasukan yang masuk wilayah pihak lain akan pulang.</li>
-        <li>Kirim lagi dari wilayah yang sama ke sasaran lain untuk <b>mengalihkan serangan</b>: pasukan yang masih berjalan ikut berbelok.</li>
-        <li><b>Serang bersama:</b> ketuk beberapa wilayahmu satu per satu (garis putih berkedip), lalu ketuk sasaran. Semua yang dipilih menyerang bersamaan. Tombol <b>Semua</b> memilih seluruh wilayahmu sekaligus. Ketuk lagi untuk membatalkan pilihan.</li>
-        <li><b>Geser</b> peta untuk bergerak, <b>cubit</b> atau roda mouse untuk zoom.</li>
-      </ul>
+      <!-- langkah 1: pilih mode -->
+      <div id="st1">
+        <h2>Perang <b>Negara</b></h2>
+        <p>Mau perang di mana?</p>
+        <div class="modes">
+          <button data-mode="wilayah"><b>Antar negara</b><span>Asia Tenggara, Eropa, atau Dunia</span></button>
+          <button data-mode="negara"><b>Satu negara</b><span>Rebut provinsi atau negara bagian</span></button>
+          <button data-mode="kota"><b>Kota</b><span>Kota-kota asli di pulau Indonesia</span></button>
+        </div>
+        <button class="go" id="bQuick"></button>
+        <button id="bBack" class="wide" hidden>Kembali ke perang yang sedang berjalan</button>
+        <details class="how"><summary>Cara main</summary><ul>
+          <li><b>Seret</b> dari wilayahmu ke wilayah mana pun untuk menyerang, atau ke wilayahmu sendiri untuk memindahkan pasukan.</li>
+          <li><b>Serang bersama:</b> ketuk beberapa wilayahmu, lalu ketuk sasaran. Tombol <b>Semua</b> memilih seluruh wilayahmu.</li>
+          <li>Kirim lagi dari wilayah yang sama ke sasaran lain untuk <b>mengalihkan serangan</b>.</li>
+          <li>1 detik = 1 jam. <b>Hari pertama gencatan senjata</b>: semua pihak hanya boleh merebut wilayah netral.</li>
+          <li>Pasukan jalan kaki di darat, naik kapal menyeberang laut, naik pesawat bila jauh.</li>
+          <li><b>Geser</b> untuk menggeser peta, <b>cubit</b> untuk zoom.</li>
+        </ul></details>
+      </div>
+      <!-- langkah 2: pilih peta -->
+      <div id="st2" hidden>
+        <button class="back" data-go="1">← Mode</button>
+        <h3 id="st2T"></h3>
+        <div class="seg" id="mapSeg"></div>
+      </div>
+      <!-- langkah 3: pihak, lawan, kesulitan -->
+      <div id="st3" hidden>
+        <button class="back" data-go="2">← Peta</button>
+        <h3 id="st3T"></h3>
+        <div class="opt"><label id="meLbl">Pihakmu</label><div class="seg" id="meSeg"></div></div>
+        <div class="opt"><label>Jumlah musuh</label><div class="seg" id="aiSeg"></div><div class="note" id="foeNote"></div></div>
+        <div class="opt"><label>Kesulitan</label><div class="seg" id="diffSeg"></div><div class="note" id="diffNote"></div></div>
+        <button class="go" id="bStart">Mulai perang</button>
+      </div>
     </div>
   </div>
 
@@ -689,8 +715,8 @@ $('bPause').onclick=()=>setPause(!paused);
 $('bResume').onclick=()=>setPause(false);
 $('bSpeed').onclick=()=>{speed=speed===1?2:speed===2?3:1;$('bSpeed').textContent=speed+'×'};
 $('bFull').onclick=()=>{try{const d=document;if(d.fullscreenElement)d.exitFullscreen();else d.documentElement.requestFullscreen?.({navigationUI:'hide'})?.catch(()=>toast('Layar penuh tidak diizinkan di sini.',true))}catch(e){}};
-$('bMenu').onclick=()=>{if(running)paused=true;$('paused').hidden=true;showMenu()};
-$('bMenu2').onclick=()=>{$('end').hidden=true;showMenu()};
+$('bMenu').onclick=()=>{if(running)paused=true;$('paused').hidden=true;step=1;showMenu()};
+$('bMenu2').onclick=()=>{$('end').hidden=true;step=1;showMenu()};
 $('bAgain').onclick=()=>{$('end').hidden=true;gen()};
 $('bBack').onclick=()=>{$('menu').hidden=true;setPause(false)};
 $('bStart').onclick=()=>{$('menu').hidden=true;save();gen();Music.level=1;if(cfg.music)Music.start()};
@@ -699,20 +725,33 @@ function seg(el,items,cur,on){
   $(el).innerHTML=items.map(([v,l])=>`<button data-v="${esc(v)}" class="${String(v)===String(cur)?'on':''}">${esc(l)}</button>`).join('');
   $(el).querySelectorAll('button').forEach(b=>b.onclick=()=>{on(b.dataset.v);showMenu()});
 }
+// Menu tiga langkah: mode → peta → pihak & kesulitan.
+const MODE_NAME={wilayah:'Antar negara',negara:'Satu negara',kota:'Perang kota'};
+let step=1,menuMode=(M[cfg.map]||MAPS[0]).group;
+function goStep(n){step=n;showMenu()}
+document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>{menuMode=b.dataset.mode;goStep(2)});
+document.querySelectorAll('.back').forEach(b=>b.onclick=()=>goStep(+b.dataset.go));
+$('bQuick').onclick=()=>$('bStart').click();
 function showMenu(){
   $('menu').hidden=false;$('bBack').hidden=!running;
+  for(const i of[1,2,3])$('st'+i).hidden=step!==i;
   const mm=prepMap(cfg.map);
   const mj=majors(mm);if(!mj.includes(cfg.me))cfg.me=mj[0];
   const maxAi=Math.min(5,mj.length-1);if(cfg.ai>maxAi)cfg.ai=maxAi;
-  seg('mapSeg',MAPS.filter(m=>m.group==='wilayah').map(m=>[m.key,m.name]),cfg.map,v=>{cfg.map=v});
-  seg('kSeg',MAPS.filter(m=>m.group==='kota').map(m=>[m.key,m.name]),cfg.map,v=>{cfg.map=v});
-  seg('cSeg',MAPS.filter(m=>m.group==='negara').map(m=>[m.key,m.name]),cfg.map,v=>{cfg.map=v});
-  $('meLbl').textContent=mm.group==='negara'?`Wilayahmu di ${mm.name}`:mm.group==='kota'?`Kotamu di ${mm.name}`:'Negaramu';
-  seg('meSeg',mj.map(n=>[n,n]),cfg.me,v=>{cfg.me=v});
-  seg('aiSeg',Array.from({length:maxAi},(_,i)=>[i+1,i+1]),cfg.ai,v=>{cfg.ai=+v});
-  seg('diffSeg',Object.entries(DIFF).map(([k,d])=>[k,d.label]),cfg.diff,v=>{cfg.diff=v});
-  $('foeNote').textContent='Musuh: '+pickFoes(mm,cfg.me,cfg.ai).join(', ')+'.';
-  $('diffNote').textContent=DIFF[cfg.diff].note;
+  $('bQuick').textContent=`Main cepat: ${mm.name} · ${cfg.me} · ${DIFF[cfg.diff].label}`;
+  if(step===2){
+    $('st2T').textContent=MODE_NAME[menuMode];
+    seg('mapSeg',MAPS.filter(m=>m.group===menuMode).map(m=>[m.key,m.name]),cfg.map,v=>{cfg.map=v;step=3});
+  }
+  if(step===3){
+    $('st3T').textContent=mm.name;
+    $('meLbl').textContent=mm.group==='negara'?'Provinsi / negara bagianmu':mm.group==='kota'?'Kotamu':'Negaramu';
+    seg('meSeg',mj.map(n=>[n,n]),cfg.me,v=>{cfg.me=v});
+    seg('aiSeg',Array.from({length:maxAi},(_,i)=>[i+1,i+1]),cfg.ai,v=>{cfg.ai=+v});
+    seg('diffSeg',Object.entries(DIFF).map(([k,d])=>[k,d.label]),cfg.diff,v=>{cfg.diff=v});
+    $('foeNote').textContent='Musuh: '+pickFoes(mm,cfg.me,cfg.ai).join(', ')+'.';
+    $('diffNote').textContent=DIFF[cfg.diff].note;
+  }
   if(!running){const r=running;gen();running=r;$('menu').hidden=false;sel.clear()}
 }
 
