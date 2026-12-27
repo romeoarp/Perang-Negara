@@ -7,7 +7,7 @@ Game strategi perang real-time di peta dunia asli. Pilih negaramu, kirim seluruh
 - **Perang kota:** kota-kota asli di Pulau Jawa, Sumatra, Kalimantan, Sulawesi, Bali & Nusa Tenggara, Maluku & Papua, atau seluruh Indonesia. Wilayah tiap kota adalah daerah terdekat dengan kota itu, dipotong mengikuti garis pantai asli.
 - Data peta dan kota dari Natural Earth (domain publik).
 - **Pasukan:** jalan kaki kalau satu daratan, naik kapal kalau menyeberang laut, dan naik pesawat kalau jauh.
-- **Lawan:** 1–5 negara AI, dengan tingkat Normal, Sulit, atau Brutal.
+- **Lawan:** 1–5 AI, dengan tingkat Mudah, Normal, Sulit, atau Brutal. AI tidak bisa membaca gerakanmu: pasukanmu yang baru berangkat baru disadari setelah beberapa jam, dan taksirannya atas kekuatanmu bisa meleset.
 - **Waktu dalam hari:** 1 detik = 1 jam, lengkap dengan siang dan malam.
 - **Gencatan senjata hari pertama** untuk semua pihak, termasuk AI.
 - **AI bermain seperti satu orang:** satu perintah per giliran, dari satu wilayah, dengan pilihan 25/50/75/100% yang sama seperti pemain, tanpa bonus.

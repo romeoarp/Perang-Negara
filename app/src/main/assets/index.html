@@ -141,20 +141,26 @@ const PROD=[0,.45,.75,1.1,1.5],CAP=[0,40,70,110,160],RPX=[0,8,9.5,11,13];
 const GAR=[[0,0],[4,8],[9,15],[16,24],[25,34]];
 // Setiap AI bermain seperti satu orang: satu perintah per giliran, dari satu wilayah,
 // dengan pilihan persen yang sama seperti tombol pemain. Tidak ada bonus produksi.
+// delay = berapa jam AI baru "menyadari" pasukan pihak lain yang baru berangkat;
+// err   = seberapa meleset AI menaksir jumlah tentara musuh. Seperti pemain manusia.
 const DIFF={
-  normal:{label:'Normal',maxEta:6,think:4.5,margin:6,reserve:.2,antic:0,defend:.4,cons:.3,focus:.85,noise:true,mult:1,timeW:2.4,
-    note:'Cocok untuk mulai. AI berpikir lambat (satu perintah tiap ±4,5 jam waktu game), jarang membela diri, dan kadang salah pilih target.'},
-  hard:{label:'Sulit',maxEta:8,think:3,margin:4,reserve:.3,antic:.15,defend:.8,cons:.8,focus:1,noise:false,mult:1,timeW:1.8,
-    note:'AI menghitung pasukan yang sedang berbaris, biasanya membela wilayah yang terancam, menyerbu wilayah yang baru kosong, dan menimbun pasukan di garis depan. Satu perintah tiap ±3 jam.'},
-  brutal:{label:'Brutal',maxEta:10,think:2,margin:2,reserve:.4,antic:.3,defend:1,cons:1,focus:1.2,noise:false,mult:1,timeW:1.3,
-    note:'Semua taktik Sulit dengan perhitungan paling teliti, satu perintah tiap ±2 jam. Aturannya tetap sama dengan pemain: tanpa bonus.'}
+  easy:{label:'Mudah',maxEta:5,think:7,margin:10,reserve:.1,antic:0,defend:.25,cons:.25,focus:.6,noise:true,mult:1,timeW:3,delay:5,err:.35,
+    note:'Untuk santai. AI jarang bergerak (±7 jam sekali), lambat menyadari seranganmu, sering salah menaksir kekuatanmu, dan jarang membela diri.'},
+  normal:{label:'Normal',maxEta:6,think:5,margin:7,reserve:.2,antic:0,defend:.45,cons:.4,focus:.8,noise:true,mult:1,timeW:2.4,delay:3.5,err:.25,
+    note:'AI bergerak ±5 jam sekali, baru sadar seranganmu setelah beberapa jam, dan kadang salah pilih target.'},
+  hard:{label:'Sulit',maxEta:8,think:3.5,margin:4,reserve:.3,antic:.1,defend:.7,cons:.8,focus:1,noise:false,mult:1,timeW:1.8,delay:2,err:.15,
+    note:'AI bergerak ±3,5 jam sekali, cukup teliti, biasanya membela wilayah yang terancam, dan menimbun pasukan di garis depan.'},
+  brutal:{label:'Brutal',maxEta:10,think:2.2,margin:2,reserve:.4,antic:.25,defend:.9,cons:1,focus:1.1,noise:false,mult:1,timeW:1.3,delay:1,err:.08,
+    note:'Untuk tantangan berat: AI bergerak ±2 jam sekali dan hampir selalu menaksir dengan tepat. Aturannya tetap sama dengan pemain.'}
 };
 const MAPS=window.MAPS||[],M={};MAPS.forEach(m=>M[m.key]=m);
 
 const $=id=>document.getElementById(id);
 const cv=$('cv'),ctx=cv.getContext('2d'),bg=document.createElement('canvas'),bctx=bg.getContext('2d');
-let cfg={map:'sea',me:'Indonesia',ai:3,diff:'hard',pct:1,music:true};
+let cfg={map:'sea',me:'Indonesia',ai:3,diff:'easy',pct:1,music:true,ver:2};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('perang-negara')||'{}'))}catch(e){}
+if(!(cfg.ver>=2)){cfg.diff='easy';cfg.ver=2}   // versi baru: mulai dari tingkat Mudah
+if(!DIFF[cfg.diff])cfg.diff='easy';
 const save=()=>{try{localStorage.setItem('perang-negara',JSON.stringify(cfg))}catch(e){}};
 
 let waves=[],map=null,nodes=[],fleets=[],fx=[],fac=[],players=2,time=0,running=false,paused=false,speed=1,ai={},fid=0;
@@ -301,7 +307,7 @@ function emitWaves(dt){
       const k=Math.min(w.left,w.cap,Math.floor(w.acc),Math.floor(s.n));
       if(k<1){if(s.n<1)w.left=0;break}
       s.n-=k;w.left-=k;w.acc-=k;
-      fleets.push({id:fid++,from:s.id,src:s.id,to:w.to,owner:w.owner,n:k,m:w.m,d:0,len:Math.max(1,dist(s,nodes[w.to]))});
+      fleets.push({id:fid++,t0:time,from:s.id,src:s.id,to:w.to,owner:w.owner,n:k,m:w.m,d:0,len:Math.max(1,dist(s,nodes[w.to]))});
     }
   }
   waves=waves.filter(w=>w.left>0);
@@ -370,17 +376,27 @@ function finish(win){
 
 /* ---------- AI ---------- */
 // Indeks pasukan yang menuju tiap negara, dibuat sekali per giliran berpikir AI.
-let IDX=null,PEND=null;
+let IDX=null,PEND=null,ME=0;
+// Apakah AI "me" sudah menyadari pasukan ini? Pasukan sendiri selalu terlihat;
+// pasukan pihak lain baru terlihat setelah beberapa jam berjalan.
+const seen=(f,me)=>f.owner===me||!(time-f.t0<DIFF[cfg.diff].delay);
+// Taksiran jumlah tentara musuh yang sengaja meleset, tetap sama selama beberapa jam.
+function guess(t,me){
+  if(t.owner===me||!t.owner)return t.n;
+  const e=DIFF[cfg.diff].err,h=Math.sin((t.id+1)*12.9898+me*78.233+Math.floor(time/6)*3.17)*43758.5453;
+  return t.n*(1+(h-Math.floor(h)-.5)*2*e);
+}
 function buildIdx(){
   IDX=new Map();PEND=new Map();
   const put=(id,e)=>{let l=IDX.get(id);if(!l)IDX.set(id,l=[]);l.push(e)};
-  for(const f of fleets)put(f.to,[eta(f),f.owner,f.n]);
-  for(const w of waves){put(w.to,[travel(nodes[w.from],nodes[w.to])+w.left/w.rate,w.owner,w.left]);PEND.set(w.from,(PEND.get(w.from)||0)+w.left)}
+  for(const f of fleets)if(seen(f,ME))put(f.to,[eta(f),f.owner,f.n]);
+  // perintah pihak lain yang belum berangkat tidak terlihat
+  for(const w of waves)if(w.owner===ME){put(w.to,[travel(nodes[w.from],nodes[w.to])+w.left/w.rate,w.owner,w.left]);PEND.set(w.from,(PEND.get(w.from)||0)+w.left)}
   for(const l of IDX.values())l.sort((a,b)=>a[0]-b[0]);
 }
 function simulate(t,T){
   if(!IDX)buildIdx();
-  let owner=t.owner,cnt=Math.max(0,t.n-(PEND.get(t.id)||0)),now=0;
+  let owner=t.owner,cnt=Math.max(0,guess(t,ME)-(PEND.get(t.id)||0)),now=0;
   const ev=(IDX.get(t.id)||[]).filter(e=>e[0]<=T);
   const grow=dt=>{if(owner>0&&cnt<t.cap)cnt=Math.min(t.cap,cnt+t.prod*mult(owner)*dt)};
   for(const e of ev){grow(e[0]-now);now=e[0];if(e[1]===owner)cnt+=e[2];else{cnt-=e[2];if(cnt<0){owner=e[1];cnt=-cnt}}}
@@ -389,15 +405,14 @@ function simulate(t,T){
 function strength(o){let s=0;for(const n of nodes)if(n.owner===o)s+=n.n+n.prod*12;for(const f of fleets)if(f.owner===o)s+=f.n;return s}
 
 function aiThink(me){
-  const P=DIFF[cfg.diff];IDX=null;
+  const P=DIFF[cfg.diff];IDX=null;ME=me;
   const mine=nodes.filter(n=>n.owner===me);if(!mine.length)return;
   const R=RAD(),PCT=[.25,.5,.75,1],truce=time<TRUCE;
   const free=m=>Math.max(0,Math.floor(m.n-pend(m.id)));
   const danger={},keep={};
   for(const m of mine){
-    let dg=0;for(const e of nodes)if(e.owner>0&&e.owner!==me){const d=dist(m,e);if(d<R)dg+=e.n*(1-d/R)}
-    for(const f of fleets)if(f.to===m.id&&f.owner!==me)dg+=f.n*.5;
-    for(const w of waves)if(w.to===m.id&&w.owner!==me)dg+=w.left*.5;
+    let dg=0;for(const e of nodes)if(e.owner>0&&e.owner!==me){const d=dist(m,e);if(d<R)dg+=guess(e,me)*(1-d/R)}
+    for(const f of fleets)if(f.to===m.id&&f.owner!==me&&seen(f,me))dg+=f.n*.5;
     danger[m.id]=dg;const home=m.home===me;
     keep[m.id]=truce?0:dg*P.reserve*(home?1.7:1)+(home?6:0);
   }
@@ -407,8 +422,7 @@ function aiThink(me){
   const consider=(sc,s,t,k)=>{if(P.noise)sc*=rnd(.6,1.4);if(k>=1&&(!best||sc>best.sc))best={sc,s,t,k}};
   // 1) bela wilayah yang akan jatuh
   if(Math.random()<P.defend)for(const m of mine){
-    const inc=fleets.filter(f=>f.to===m.id&&f.owner!==me).map(eta);
-    for(const w of waves)if(w.to===m.id&&w.owner!==me)inc.push(travel(nodes[w.from],m)+w.left/w.rate);
+    const inc=fleets.filter(f=>f.to===m.id&&f.owner!==me&&seen(f,me)).map(eta);
     if(!inc.length)continue;
     const T=Math.max(...inc)+.05,st=simulate(m,T);if(st.owner===me)continue;
     const need=Math.ceil(st.cnt+2);
