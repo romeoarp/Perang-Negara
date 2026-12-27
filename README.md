@@ -4,7 +4,8 @@ Game strategi perang real-time di peta dunia asli. Pilih negaramu, kirim seluruh
 
 - **Peta kawasan:** Asia Tenggara & Pasifik, Eropa, atau Dunia.
 - **Perang dalam satu negara:** 17 negara dipecah per provinsi atau negara bagian (Indonesia, Malaysia, Amerika Serikat, Tiongkok, India, Brasil, Australia, Jepang, Jerman, Kanada, Meksiko, Korea Selatan, Arab Saudi, Mesir, Nigeria, Afrika Selatan, Argentina).
-- Data peta dari Natural Earth (domain publik).
+- **Perang kota:** kota-kota asli di Pulau Jawa, Sumatra, Kalimantan, Sulawesi, Bali & Nusa Tenggara, Maluku & Papua, atau seluruh Indonesia. Wilayah tiap kota adalah daerah terdekat dengan kota itu, dipotong mengikuti garis pantai asli.
+- Data peta dan kota dari Natural Earth (domain publik).
 - **Pasukan:** jalan kaki kalau satu daratan, naik kapal kalau menyeberang laut, dan naik pesawat kalau jauh.
 - **Lawan:** 1–5 negara AI, dengan tingkat Normal, Sulit, atau Brutal.
 - **Waktu dalam hari:** 1 detik = 1 jam, lengkap dengan siang dan malam.

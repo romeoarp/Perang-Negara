@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <meta name="theme-color" content="#0b1d2a">
 <title>Perang Negara — Wilayah</title>
-<meta name="claude:search" content="Game strategi perang real-time di peta dunia asli: rebut negara mana pun dengan mengirim seluruh pasukan dari negaramu, lawan negara-negara AI yang cerdas. Peta Asia Tenggara, Eropa, atau Dunia dengan negara berwarna sesuai pemiliknya, pasukan berbaris di atas laut gelap. Mirip Risk, State.io atau Galcon, bisa dimainkan di HP Android.">
+<meta name="claude:search" content="Game strategi perang real-time di peta dunia, negara, dan kota asli: rebut negara mana pun dengan mengirim seluruh pasukan dari negaramu, lawan negara-negara AI yang cerdas. Peta Asia Tenggara, Eropa, atau Dunia dengan negara berwarna sesuai pemiliknya, pasukan berbaris di atas laut gelap. Mirip Risk, State.io atau Galcon, bisa dimainkan di HP Android.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@600;800&family=Saira:wght@400;600&display=swap" rel="stylesheet">
 <style>
@@ -59,7 +59,7 @@ canvas{position:absolute;inset:0;display:block;touch-action:none}
 .opt label{display:block;font-size:13px;color:var(--dim);margin-bottom:6px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{flex:1 1 0}
-#meSeg button,#cSeg button{flex:1 1 30%}
+#meSeg button,#cSeg button,#kSeg button{flex:1 1 30%}
 .go{width:100%;margin-top:14px;background:var(--you);border-color:var(--you);color:#fff;font-size:18px;min-height:52px}
 .how{margin:14px 0 0;padding:0;list-style:none;font-size:14px;color:var(--dim);display:grid;gap:4px}
 .how b{color:var(--ink)}
@@ -81,6 +81,7 @@ canvas{position:absolute;inset:0;display:block;touch-action:none}
       <p>Pilih negaramu, lalu serbu negara mana pun dengan seluruh pasukan. Setiap negara yang kamu kuasai melatih tentara baru. Kalahkan semua negara musuh untuk menang.</p>
       <div class="opt"><label>Medan perang: kawasan</label><div class="seg" id="mapSeg"></div></div>
       <div class="opt"><label>Atau perang di dalam satu negara (per provinsi / negara bagian)</label><div class="seg" id="cSeg"></div></div>
+      <div class="opt"><label>Atau perang kota (kota-kota asli di Indonesia)</label><div class="seg" id="kSeg"></div></div>
       <div class="opt"><label id="meLbl">Negaramu</label><div class="seg" id="meSeg"></div></div>
       <div class="opt"><label>Jumlah negara musuh (AI)</label><div class="seg" id="aiSeg"></div><div class="note" id="foeNote"></div></div>
       <div class="opt"><label>Kesulitan</label><div class="seg" id="diffSeg"></div><div class="note" id="diffNote"></div></div>
@@ -689,9 +690,10 @@ function showMenu(){
   const mm=prepMap(cfg.map);
   const mj=majors(mm);if(!mj.includes(cfg.me))cfg.me=mj[0];
   const maxAi=Math.min(5,mj.length-1);if(cfg.ai>maxAi)cfg.ai=maxAi;
-  seg('mapSeg',MAPS.filter(m=>m.group!=='negara').map(m=>[m.key,m.name]),cfg.map,v=>{cfg.map=v});
+  seg('mapSeg',MAPS.filter(m=>m.group==='wilayah').map(m=>[m.key,m.name]),cfg.map,v=>{cfg.map=v});
+  seg('kSeg',MAPS.filter(m=>m.group==='kota').map(m=>[m.key,m.name]),cfg.map,v=>{cfg.map=v});
   seg('cSeg',MAPS.filter(m=>m.group==='negara').map(m=>[m.key,m.name]),cfg.map,v=>{cfg.map=v});
-  $('meLbl').textContent=mm.group==='negara'?`Wilayahmu di ${mm.name}`:'Negaramu';
+  $('meLbl').textContent=mm.group==='negara'?`Wilayahmu di ${mm.name}`:mm.group==='kota'?`Kotamu di ${mm.name}`:'Negaramu';
   seg('meSeg',mj.map(n=>[n,n]),cfg.me,v=>{cfg.me=v});
   seg('aiSeg',Array.from({length:maxAi},(_,i)=>[i+1,i+1]),cfg.ai,v=>{cfg.ai=+v});
   seg('diffSeg',Object.entries(DIFF).map(([k,d])=>[k,d.label]),cfg.diff,v=>{cfg.diff=v});
