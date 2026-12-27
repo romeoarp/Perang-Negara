@@ -101,7 +101,7 @@ details.how b{color:var(--ink)}
         <details class="how"><summary>Cara main</summary><ul>
           <li><b>Seret</b> dari wilayahmu ke wilayah mana pun untuk menyerang, atau ke wilayahmu sendiri untuk memindahkan pasukan.</li>
           <li><b>Serang bersama:</b> ketuk beberapa wilayahmu, lalu ketuk sasaran. Tombol <b>Semua</b> memilih seluruh wilayahmu.</li>
-          <li>Kirim lagi dari wilayah yang sama ke sasaran lain untuk <b>mengalihkan serangan</b>.</li>
+          <li>Pasukan yang <b>sudah berangkat tidak bisa berbalik arah</b>. Kirim lagi dari wilayah yang sama ke sasaran lain untuk mengalihkan tentara yang belum berangkat.</li>
           <li>1 detik = 1 jam. <b>Hari pertama gencatan senjata</b>: semua pihak hanya boleh merebut wilayah netral.</li>
           <li>Pasukan jalan kaki di darat, naik kapal menyeberang laut, naik pesawat bila jauh.</li>
           <li><b>Geser</b> untuk menggeser peta, <b>cubit</b> untuk zoom.</li>
@@ -630,14 +630,13 @@ function order(src,to){
   let any=false,moved=0;const via=new Set(),old=new Set();
   for(const i of ids){
     const s=nodes[i];
-    // Alihkan serangan yang masih berjalan dari wilayah ini ke sasaran baru.
+    // Tentara yang belum berangkat ikut ke sasaran baru. Yang sudah di jalan tidak bisa berbalik arah.
     for(const w of waves)if(w.owner===1&&w.from===i&&w.to!==to){old.add(w.to);w.to=to;w.m=mode(s,t);w.cap=w.m==='foot'?(w.left<=20?1:w.left<=60?2:3):CAPM[w.m];w.iv=Math.max(.1,w.cap/w.rate);moved+=w.left;IDX=null}
-    for(const f of fleets)if(f.owner===1&&f.src===i&&f.to!==to){old.add(f.to);turn(f,t);moved+=f.n}
     const k=Math.floor((s.n-pend(i))*cfg.pct);
     if(k>=1){launch(s,t,k);via.add(VIA[mode(s,t)])}
     if(k>=1||moved)any=true;
   }
-  if(moved)toast(`Serangan ke ${[...old].map(i=>map.countries[i].n).join(', ')} dialihkan ke ${name} (${moved} tentara).`);
+  if(moved)toast(`${moved} tentara yang belum berangkat dialihkan ke ${name}. Yang sudah di jalan tetap ke ${[...old].map(i=>map.countries[i].n).join(', ')}.`);
   else if(any)toast(`Pasukan berangkat ${[...via].join(' dan ')} menuju ${name}.`);
   return any;
 }
