@@ -59,12 +59,17 @@ canvas{position:absolute;inset:0;display:block;touch-action:none}
 .opt label{display:block;font-size:13px;color:var(--dim);margin-bottom:6px}
 .seg{display:flex;gap:6px;flex-wrap:wrap}
 .seg button{flex:1 1 0}
-#meSeg button,#mapSeg button{flex:1 1 30%}
+#meSeg button,#mapSeg button,#campMe button,#campStart button{flex:1 1 30%}
 .modes{display:grid;gap:8px}
 .modes button{display:grid;text-align:left;padding:12px 16px;min-height:64px;gap:2px}
 .modes b{font:800 22px "Saira Condensed",sans-serif}
 .modes span{font-weight:400;font-size:14px;color:var(--dim)}
 .modes button:hover{border-color:var(--you)}
+.modes .primary{border-color:var(--you);background:#0f2333}
+.prog{height:10px;border-radius:5px;background:#0a1218;overflow:hidden;margin:8px 0 4px}
+.prog i{display:block;height:100%;background:var(--you)}
+.tahap{font-size:14px;color:var(--dim);margin:2px 0 10px}
+.tahap b{color:var(--ink)}
 .card h3{font:800 28px "Saira Condensed",sans-serif;margin:6px 0 12px}
 .back{min-height:40px;padding:0 12px;font-size:14px}
 .wide{width:100%;margin-top:8px}
@@ -92,6 +97,7 @@ details.how b{color:var(--ink)}
         <h2>Perang <b>Negara</b></h2>
         <p>Mau perang di mana?</p>
         <div class="modes">
+          <button data-mode="kampanye" class="primary"><b>Taklukkan Dunia</b><span id="campSub">Rebut kota demi kota, provinsi demi provinsi, lalu seluruh dunia</span></button>
           <button data-mode="wilayah"><b>Antar negara</b><span>Asia Tenggara, Eropa, atau Dunia</span></button>
           <button data-mode="negara"><b>Satu negara</b><span>Rebut provinsi atau negara bagian</span></button>
           <button data-mode="kota"><b>Kota</b><span>Kota-kota asli di pulau Indonesia</span></button>
@@ -105,6 +111,7 @@ details.how b{color:var(--ink)}
           <li>1 detik = 1 jam. <b>Hari pertama gencatan senjata</b>: semua pihak hanya boleh merebut wilayah netral.</li>
           <li>Pasukan jalan kaki di darat, naik kapal menyeberang laut, naik pesawat bila jauh.</li>
           <li><b>Geser</b> untuk menggeser peta, <b>cubit</b> untuk zoom.</li>
+          <li>Data peta: Natural Earth. Data kota: GeoNames (CC BY 4.0).</li>
         </ul></details>
       </div>
       <!-- langkah 2: pilih peta -->
@@ -112,6 +119,12 @@ details.how b{color:var(--ink)}
         <button class="back" data-go="1">← Mode</button>
         <h3 id="st2T"></h3>
         <div class="seg" id="mapSeg"></div>
+      </div>
+      <!-- kampanye -->
+      <div id="st4" hidden>
+        <button class="back" data-go="1">← Mode</button>
+        <h3>Taklukkan Dunia</h3>
+        <div id="campBox"></div>
       </div>
       <!-- langkah 3: pihak, lawan, kesulitan -->
       <div id="st3" hidden>
@@ -260,18 +273,20 @@ function pickFoes(m,me,k){
 const majors=(m=map)=>m.majors.filter(n=>m.countries.some(c=>c.n===n));
 const idOf=name=>map.countries.findIndex(c=>c.n===name);
 
+let stage=null;   // tahap kampanye yang sedang dimainkan: {key, me, ai}
 function gen(){
-  map=prepMap(cfg.map);
+  map=prepMap(stage?stage.key:cfg.map);
   const mj=majors();
-  if(!mj.includes(cfg.me))cfg.me=mj[0];
-  cfg.ai=Math.min(cfg.ai,mj.length-1);
-  players=cfg.ai+1;
+  let me,nAi;
+  if(stage){me=mj.includes(stage.me)?stage.me:mj[0];nAi=Math.min(stage.ai,mj.length-1)}
+  else{if(!mj.includes(cfg.me))cfg.me=mj[0];cfg.ai=Math.min(cfg.ai,mj.length-1);me=cfg.me;nAi=cfg.ai}
+  players=nAi+1;
   nodes=map.countries.map((c,i)=>{
     const t=map.tier[i],g=GAR[t];
     return{id:i,x:c.x,y:c.y,tier:t,owner:0,n:Math.round(rnd(g[0],g[1])),prod:PROD[t],cap:CAP[t],nb:map.nb[i],flash:0,home:0};
   });
   fac=[{name:'Netral'}];
-  const names=[cfg.me,...pickFoes(map,cfg.me,cfg.ai)];
+  const names=[me,...pickFoes(map,me,nAi)];
   names.forEach((nm,i)=>{const id=idOf(nm),n=nodes[id];n.owner=i+1;n.n=40;n.home=i+1;
     // ibu kota setiap pihak minimal setara wilayah besar, supaya awal permainan adil
     n.prod=Math.max(n.prod,PROD[3]);n.cap=Math.max(n.cap,CAP[3]);fac.push({name:nm,home:id})});
@@ -391,14 +406,31 @@ function checkEnd(){
 function finish(win){
   running=false;Music.level=0;
   const own=nodes.filter(n=>n.owner===1).length,tot=nodes.length;
-  $('endT').textContent=win?`${cfg.me} menang!`:`${cfg.me} jatuh.`;
+  const meName=fac[1].name;
+  $('endT').textContent=win?`${meName} menang!`:`${meName} jatuh.`;
   $('endT').style.color=win?'var(--you)':'var(--red)';
   $('endP').textContent=win?`Semua negara musuh (${fac.slice(2).map(f=>f.name).join(', ')}) sudah kamu taklukkan di tingkat ${DIFF[cfg.diff].label}.`
     :`Negara terakhirmu direbut. Tips: rebut negara netral kecil di sekitarmu dulu, dan jangan kosongkan negara asalmu saat pasukan musuh ada di dekatmu.`;
   $('endS').innerHTML=[[`${Math.floor(time/24)} hari`,'Lama perang'],[stats.cap,'Negara direbut'],[`${Math.round(Math.max(own,0)/tot*100)}%`,'Peta dikuasai']]
     .map(([b,t])=>`<div><b>${b}</b><span>${t}</span></div>`).join('');
+  endAction=()=>gen();$('bAgain').textContent='Main lagi';
+  if(stage){
+    const C=cfg.camp,N=C.order.length;
+    if(win){
+      C.i=Math.max(C.i,C.order.indexOf(stage.key)+1);save();
+      const nx=M[C.order[C.i]];
+      $('endT').textContent=`${map.name} dikuasai!`;
+      $('endP').textContent=nx?`Tahap ${C.i} dari ${N} selesai. Wilayah berikutnya: ${nx.name}.`:'Semua wilayah sudah kamu taklukkan. Dunia milikmu!';
+      $('bAgain').textContent=nx?`Lanjut ke ${nx.name}`:'Lihat kampanye';
+      endAction=()=>{step=4;showMenu()};
+    }else{
+      $('endP').textContent=`Coba lagi ${map.name}. Tips: rebut kota netral terdekat saat gencatan senjata, dan jangan kosongkan kota asalmu.`;
+      $('bAgain').textContent='Coba lagi';
+    }
+  }
   $('end').hidden=false;
 }
+let endAction=()=>gen();
 
 /* ---------- AI ---------- */
 // Indeks pasukan yang menuju tiap negara, dibuat sekali per giliran berpikir AI.
@@ -716,24 +748,80 @@ $('bSpeed').onclick=()=>{speed=speed===1?2:speed===2?3:1;$('bSpeed').textContent
 $('bFull').onclick=()=>{try{const d=document;if(d.fullscreenElement)d.exitFullscreen();else d.documentElement.requestFullscreen?.({navigationUI:'hide'})?.catch(()=>toast('Layar penuh tidak diizinkan di sini.',true))}catch(e){}};
 $('bMenu').onclick=()=>{if(running)paused=true;$('paused').hidden=true;step=1;showMenu()};
 $('bMenu2').onclick=()=>{$('end').hidden=true;step=1;showMenu()};
-$('bAgain').onclick=()=>{$('end').hidden=true;gen()};
+$('bAgain').onclick=()=>{$('end').hidden=true;endAction()};
 $('bBack').onclick=()=>{$('menu').hidden=true;setPause(false)};
-$('bStart').onclick=()=>{$('menu').hidden=true;save();gen();Music.level=1;if(cfg.music)Music.start()};
+$('bStart').onclick=()=>{stage=null;$('menu').hidden=true;save();gen();Music.level=1;if(cfg.music)Music.start()};
 
 function seg(el,items,cur,on){
   $(el).innerHTML=items.map(([v,l])=>`<button data-v="${esc(v)}" class="${String(v)===String(cur)?'on':''}">${esc(l)}</button>`).join('');
   $(el).querySelectorAll('button').forEach(b=>b.onclick=()=>{on(b.dataset.v);showMenu()});
 }
+/* ---------- kampanye: taklukkan dunia tahap demi tahap ---------- */
+function regKamp(){for(const k of window.KAMP||[])if(!M[k.key]){MAPS.push(k);M[k.key]=k}}
+function ensureKamp(cb){
+  if(window.KAMP){regKamp();cb();return}
+  const sc=document.createElement('script');sc.src='kampanye.js';
+  sc.onload=()=>{regKamp();cb()};sc.onerror=()=>toast('Data kampanye gagal dimuat.',true);
+  document.body.appendChild(sc);
+}
+const gdist=(a,b)=>Math.hypot((a.c[0]-b.c[0])*Math.cos((a.c[1]+b.c[1])/2*Math.PI/180),a.c[1]-b.c[1]);
+// Urutan: provinsi Indonesia mulai dari pilihanmu, selalu ke yang terdekat; lalu negara-negara dunia.
+function campOrder(startKey){
+  const K=window.KAMP,idn=K.filter(k=>k.part==='Indonesia'),w=K.filter(k=>k.part==='Dunia');
+  const chain=(list,first)=>{const out=[first];let rest=list.filter(k=>k!==first);while(rest.length){const l=out[out.length-1];rest.sort((a,b)=>gdist(l,a)-gdist(l,b));out.push(rest.shift())}return out};
+  const a=chain(idn,idn.find(k=>k.key===startKey)),last=a[a.length-1];
+  return[...a,...chain(w,w.slice().sort((x,y)=>gdist(last,x)-gdist(last,y))[0])].map(k=>k.key);
+}
+let campCity=null,resetArm=false;
+function renderCamp(){
+  const box=$('campBox'),C=cfg.camp;
+  if(!C||!C.order){
+    const idn=window.KAMP.filter(k=>k.part==='Indonesia').sort((a,b)=>a.name.localeCompare(b.name));
+    box.innerHTML=`<p>Mulai dari provinsi mana? Kuasai semua kotanya, lalu lanjut ke provinsi terdekat, sampai seluruh Indonesia, lalu negara-negara dunia.</p><div class="seg" id="campStart"></div>`;
+    $('campStart').innerHTML=idn.map(k=>`<button data-v="${esc(k.key)}">${esc(k.name)} <small style="color:var(--dim)">${k.countries.length} kota</small></button>`).join('');
+    $('campStart').querySelectorAll('button').forEach(b=>b.onclick=()=>{cfg.camp={order:campOrder(b.dataset.v),i:0};save();campCity=null;renderCamp()});
+    return;
+  }
+  const N=C.order.length;
+  if(C.i>=N){
+    box.innerHTML=`<p><b>Selamat!</b> Seluruh ${N} wilayah sudah kamu taklukkan. Dunia milikmu.</p><button class="wide" id="campReset">Mulai kampanye baru</button>`;
+    $('campReset').onclick=()=>{cfg.camp=null;save();renderCamp()};return;
+  }
+  const r=M[C.order[C.i]],done=C.order.slice(0,C.i).map(k=>M[k]?.name).filter(Boolean),next=C.order.slice(C.i+1,C.i+4).map(k=>M[k]?.name);
+  const mj=majors(prepMap(r.key));if(!mj.includes(campCity))campCity=mj[0];
+  box.innerHTML=`<div class="tahap">Tahap <b>${C.i+1}</b> dari ${N} · ${esc(r.part)}</div>
+    <div class="prog"><i style="width:${C.i/N*100}%"></i></div>
+    <h3 style="margin-top:10px">${esc(r.name)} <small style="font-size:16px;color:var(--dim)">${r.countries.length} kota</small></h3>
+    ${done.length?`<div class="tahap">Sudah dikuasai: ${esc(done.slice(-3).join(', '))}${done.length>3?` dan ${done.length-3} lainnya`:''}</div>`:''}
+    <div class="tahap">Berikutnya: ${esc(next.join(' → ')||'—')}</div>
+    <div class="opt"><label>Kota awalmu</label><div class="seg" id="campMe"></div></div>
+    <div class="opt"><label>Kesulitan</label><div class="seg" id="campDiff"></div></div>
+    <button class="go" id="campGo">Serbu ${esc(r.name)}</button>
+    <button class="wide" id="campReset">Ulang kampanye dari awal</button>`;
+  seg('campMe',mj.map(n=>[n,n]),campCity,v=>{campCity=v});
+  seg('campDiff',Object.entries(DIFF).map(([k,d])=>[k,d.label]),cfg.diff,v=>{cfg.diff=v;save()});
+  $('campGo').onclick=()=>{
+    const n=r.countries.length;
+    stage={key:r.key,me:campCity,ai:n<8?1:n<16?2:3};
+    $('menu').hidden=true;gen();Music.level=1;if(cfg.music)Music.start();
+    toast(`Tahap ${C.i+1}: kuasai seluruh ${r.name}. Musuh: ${fac.slice(2).map(f=>f.name).join(', ')}.`);
+  };
+  $('campReset').onclick=()=>{if(!resetArm){resetArm=true;$('campReset').textContent='Ketuk sekali lagi untuk mengulang semuanya';return}
+    resetArm=false;cfg.camp=null;save();renderCamp()};
+}
+
 // Menu tiga langkah: mode → peta → pihak & kesulitan.
 const MODE_NAME={wilayah:'Antar negara',negara:'Satu negara',kota:'Perang kota'};
 let step=1,menuMode=(M[cfg.map]||MAPS[0]).group;
 function goStep(n){step=n;showMenu()}
-document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>{menuMode=b.dataset.mode;goStep(2)});
+document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>{if(b.dataset.mode==='kampanye'){ensureKamp(()=>goStep(4));return}menuMode=b.dataset.mode;goStep(2)});
 document.querySelectorAll('.back').forEach(b=>b.onclick=()=>goStep(+b.dataset.go));
-$('bQuick').onclick=()=>$('bStart').click();
+$('bQuick').onclick=()=>{stage=null;$('bStart').click()};
 function showMenu(){
   $('menu').hidden=false;$('bBack').hidden=!running;
-  for(const i of[1,2,3])$('st'+i).hidden=step!==i;
+  for(const i of[1,2,3,4])$('st'+i).hidden=step!==i;
+  if(step===4)renderCamp();
+  $('campSub').textContent=cfg.camp&&cfg.camp.order?`Lanjutkan: tahap ${Math.min(cfg.camp.i+1,cfg.camp.order.length)} dari ${cfg.camp.order.length}`:'Rebut kota demi kota, provinsi demi provinsi, lalu seluruh dunia';
   const mm=prepMap(cfg.map);
   const mj=majors(mm);if(!mj.includes(cfg.me))cfg.me=mj[0];
   const maxAi=Math.min(5,mj.length-1);if(cfg.ai>maxAi)cfg.ai=maxAi;
@@ -858,18 +946,21 @@ $('bMusic').classList.toggle('on',cfg.music);
 addEventListener('pointerdown',()=>{if(cfg.music&&!Music.on)Music.start()},{once:true,capture:true});
 
 /* ---------- pulihkan permainan saat halaman dimuat ulang ---------- */
-window.claude?.hot?.snapshot?.(()=>running?{cfg,own:nodes.map(n=>[n.owner,Math.round(n.n*10)/10]),fleets,waves,time,stats,fac,players,fid}:{cfg});
+window.claude?.hot?.snapshot?.(()=>running?{cfg,stage,own:nodes.map(n=>[n.owner,Math.round(n.n*10)/10]),fleets,waves,time,stats,fac,players,fid}:{cfg});
 function start(d){
   if(!MAPS.length){$('menu').querySelector('p').textContent='Data peta gagal dimuat.';return}
   if(d&&d.cfg)Object.assign(cfg,d.cfg);
   resize();
-  if(d&&d.own&&M[d.cfg?.map]){
-    gen();
+  const restore=()=>{
+    stage=d.stage||null;gen();
     d.own.forEach(([o,n],i)=>{if(nodes[i]){nodes[i].owner=o;nodes[i].n=n}});
     ({fleets,time,stats,fac,players,fid}=d);waves=d.waves||[];
     ai={};for(let f=2;f<=players;f++)ai[f]={t:rnd(.6,1.4)};
     $('menu').hidden=true;dirty=true;setPause(true);
-  }else{running=false;showMenu()}
+  };
+  if(d&&d.own&&d.stage)ensureKamp(restore);
+  else if(d&&d.own&&M[d.cfg?.map])restore();
+  else{running=false;showMenu()}
   requestAnimationFrame(loop);
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
