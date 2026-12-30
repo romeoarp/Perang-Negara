@@ -815,6 +815,7 @@ function atlasTap(p){
   for(const r of ATLAS.regions)if(ctx.isPointInPath(r.path,w.x,w.y)&&(!hit||r.area<hit.area))hit=r;
   ctx.restore();
   if(!hit){let bd=1e9;for(const r of ATLAS.regions){const d=Math.hypot((r.x-w.x)*cam.s,(r.y-w.y)*cam.s);if(d<22&&d<bd){bd=d;hit=r}}}
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);atlas.dark=!hit&&ctx.isPointInPath(ATLAS.land,w.x,w.y);ctx.restore();
   atlas.sel=hit?hit.k:null;atlasCity=null;renderAtlas();
   if(hit){cam.x=hit.x-vw/2/cam.s;cam.y=hit.y-vh*.28/cam.s;clampCam()}
   dirty=true;
@@ -822,7 +823,7 @@ function atlasTap(p){
 function renderAtlas(){
   const box=$('atlas');
   if(!atlas.sel){
-    box.innerHTML=`<p style="margin:0 0 8px;font-size:15px">Geser dan zoom peta, lalu <b>ketuk wilayah</b> yang mau dijajah. Biru = milikmu.</p><button class="wide" id="atMenu" style="margin:0;min-height:40px">Menu</button>`;
+    box.innerHTML=`<p style="margin:0 0 8px;font-size:15px">${atlas.dark?'Daratan gelap <b>tidak bisa dijajah</b>. Pilih wilayah yang lebih terang.':'Geser dan zoom peta, lalu <b>ketuk wilayah</b> yang mau dijajah. Biru = milikmu, gelap = tidak bisa dijajah.'}</p><button class="wide" id="atMenu" style="margin:0;min-height:40px">Menu</button>`;
     $('atMenu').onclick=()=>{step=1;showMenu()};return;
   }
   const r=M[atlas.sel],mj=majors(prepMap(r.key)),own=cfg.camp.done.includes(r.key);
@@ -850,7 +851,8 @@ function drawAtlas(){
     c.setTransform(dpr*s,0,0,dpr*s,-cam.x*s*dpr,-cam.y*s*dpr);
     c.fillStyle='#0b1d2a';c.fill(A.sphere);
     c.strokeStyle='rgba(120,170,200,.08)';c.lineWidth=1/s;c.stroke(A.grat);
-    c.fillStyle='#1c252b';c.fill(A.land);
+    // daratan yang tidak bisa dijajah: gelap, dengan garis tipis supaya pulau kecil tetap terlihat
+    c.fillStyle='#141c21';c.fill(A.land);c.strokeStyle='#26343e';c.lineWidth=.7/s;c.stroke(A.land);
     const done=new Set(cfg.camp.done);
     for(const r of A.regions){c.fillStyle=done.has(r.k)?FILL[1]:'#34414a';c.fill(r.path)}
     c.strokeStyle='#0a1720';c.lineWidth=.8/s;for(const r of A.regions)c.stroke(r.path);
