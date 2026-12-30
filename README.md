@@ -2,7 +2,7 @@
 
 Game strategi perang real-time di peta dunia asli. Pilih negaramu, kirim seluruh pasukan ke negara lain, dan kalahkan negara-negara AI yang cerdas.
 
-- **Taklukkan Dunia (kampanye):** kuasai semua kota di satu provinsi (misalnya Jawa Tengah: Semarang, Kendal, Demak, Kudus, …), lalu lanjut ke provinsi terdekat, sampai seluruh Indonesia, lalu 31 negara dunia. Total 62 tahap, dan kemajuannya tersimpan.
+- **Taklukkan Dunia (kampanye):** kuasai semua kota di satu provinsi (misalnya Jawa Tengah: Semarang, Kendal, Demak, Kudus, …), lalu lanjut ke provinsi terdekat, sampai seluruh Indonesia, lalu 167 negara di seluruh dunia (negara mini digabung dengan tetangganya, misalnya Malaysia & Singapura). Total 198 tahap, dan kemajuannya tersimpan.
 - **Peta kawasan:** Asia Tenggara & Pasifik, Eropa, atau Dunia.
 - **Perang dalam satu negara:** 17 negara dipecah per provinsi atau negara bagian (Indonesia, Malaysia, Amerika Serikat, Tiongkok, India, Brasil, Australia, Jepang, Jerman, Kanada, Meksiko, Korea Selatan, Arab Saudi, Mesir, Nigeria, Afrika Selatan, Argentina).
 - **Perang kota:** kota-kota asli di Pulau Jawa, Sumatra, Kalimantan, Sulawesi, Bali & Nusa Tenggara, Maluku & Papua, atau seluruh Indonesia. Wilayah tiap kota adalah daerah terdekat dengan kota itu, dipotong mengikuti garis pantai asli.

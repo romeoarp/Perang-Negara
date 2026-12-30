@@ -757,7 +757,15 @@ function seg(el,items,cur,on){
   $(el).querySelectorAll('button').forEach(b=>b.onclick=()=>{on(b.dataset.v);showMenu()});
 }
 /* ---------- kampanye: taklukkan dunia tahap demi tahap ---------- */
-function regKamp(){for(const k of window.KAMP||[])if(!M[k.key]){MAPS.push(k);M[k.key]=k}}
+function regKamp(){
+  for(const k of window.KAMP||[])if(!M[k.key]){MAPS.push(k);M[k.key]=k}
+  // kampanye lama (31 negara): tahap yang sudah dikuasai tetap, negara baru masuk ke urutan
+  const C=cfg.camp;
+  if(C&&C.order&&C.v!==2){
+    const done=C.order.slice(0,C.i).filter(k=>M[k]),st=M[C.order[0]]?.part==='Indonesia'?C.order[0]:window.KAMP.find(k=>k.part==='Indonesia').key;
+    const full=campOrder(st);C.order=[...done,...full.filter(k=>!done.includes(k))];C.i=done.length;C.v=2;save();
+  }
+}
 function ensureKamp(cb){
   if(window.KAMP){regKamp();cb();return}
   const sc=document.createElement('script');sc.src='kampanye.js';
@@ -777,9 +785,9 @@ function renderCamp(){
   const box=$('campBox'),C=cfg.camp;
   if(!C||!C.order){
     const idn=window.KAMP.filter(k=>k.part==='Indonesia').sort((a,b)=>a.name.localeCompare(b.name));
-    box.innerHTML=`<p>Mulai dari provinsi mana? Kuasai semua kotanya, lalu lanjut ke provinsi terdekat, sampai seluruh Indonesia, lalu negara-negara dunia.</p><div class="seg" id="campStart"></div>`;
+    box.innerHTML=`<p>Mulai dari provinsi mana? Kuasai semua kotanya, lalu lanjut ke provinsi terdekat, sampai seluruh Indonesia, lalu ${window.KAMP.filter(k=>k.part==='Dunia').length} negara di seluruh dunia.</p><div class="seg" id="campStart"></div>`;
     $('campStart').innerHTML=idn.map(k=>`<button data-v="${esc(k.key)}">${esc(k.name)} <small style="color:var(--dim)">${k.countries.length} kota</small></button>`).join('');
-    $('campStart').querySelectorAll('button').forEach(b=>b.onclick=()=>{cfg.camp={order:campOrder(b.dataset.v),i:0};save();campCity=null;renderCamp()});
+    $('campStart').querySelectorAll('button').forEach(b=>b.onclick=()=>{cfg.camp={order:campOrder(b.dataset.v),i:0,v:2};save();campCity=null;renderCamp()});
     return;
   }
   const N=C.order.length;
