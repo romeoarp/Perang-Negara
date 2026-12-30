@@ -84,10 +84,22 @@ details.how b{color:var(--ink)}
 .stats b{display:block;font:800 28px "Saira Condensed",sans-serif}
 .stats span{font-size:13px;color:var(--dim)}
 #zoom{position:absolute;right:10px;bottom:10px;display:grid;gap:6px;z-index:1}
+#atlas{position:absolute;left:10px;right:64px;bottom:10px;z-index:1;background:rgba(14,22,28,.95);border:1px solid var(--line);border-radius:14px;padding:10px 12px;max-height:50%;overflow:auto}
+#atlas[hidden]{display:none}
+#atlas h3{font:800 24px "Saira Condensed",sans-serif;margin:0}
+#atlas .tahap{margin:0}
+.atTop{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+#atlas .lbl{font-size:12px;color:var(--dim);margin:8px 0 4px}
+#atlas .row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+#atlas .row button{flex:0 0 auto;min-height:38px;font-size:14px;padding:0 12px}
+#atlas .go{margin-top:10px;min-height:46px;font-size:17px}
+#atlas .x{min-height:40px;width:40px;padding:0;flex:none}
+body.atl footer,body.atl #bSpeed,body.atl #bPause{display:none}
 #zoom button{width:44px;font-size:20px;padding:0;background:rgba(17,26,33,.85)}
 </style>
 <main id="stage">
   <canvas id="cv"></canvas>
+  <div id="atlas" hidden></div>
   <div id="zoom"><button id="zIn" aria-label="Perbesar">+</button><button id="zOut" aria-label="Perkecil">−</button><button id="zFit" aria-label="Lihat seluruh peta" style="font-size:14px">⤢</button></div>
 
   <div class="ov" id="menu">
@@ -97,7 +109,7 @@ details.how b{color:var(--ink)}
         <h2>Perang <b>Negara</b></h2>
         <p>Mau perang di mana?</p>
         <div class="modes">
-          <button data-mode="kampanye" class="primary"><b>Taklukkan Dunia</b><span id="campSub">Rebut kota demi kota, provinsi demi provinsi, lalu seluruh dunia</span></button>
+          <button data-mode="kampanye" class="primary"><b>Taklukkan Dunia</b><span id="campSub">Lihat peta dunia, zoom, lalu pilih wilayah yang mau dijajah</span></button>
           <button data-mode="wilayah"><b>Antar negara</b><span>Asia Tenggara, Eropa, atau Dunia</span></button>
           <button data-mode="negara"><b>Satu negara</b><span>Rebut provinsi atau negara bagian</span></button>
           <button data-mode="kota"><b>Kota</b><span>Kota-kota asli di pulau Indonesia</span></button>
@@ -119,12 +131,6 @@ details.how b{color:var(--ink)}
         <button class="back" data-go="1">← Mode</button>
         <h3 id="st2T"></h3>
         <div class="seg" id="mapSeg"></div>
-      </div>
-      <!-- kampanye -->
-      <div id="st4" hidden>
-        <button class="back" data-go="1">← Mode</button>
-        <h3>Taklukkan Dunia</h3>
-        <div id="campBox"></div>
       </div>
       <!-- langkah 3: pihak, lawan, kesulitan -->
       <div id="st3" hidden>
@@ -312,9 +318,10 @@ function clampCam(){
 }
 function zoomAt(sx,sy,k){
   const wx=sx/cam.s+cam.x,wy=sy/cam.s+cam.y;
-  cam.s=Math.max(cam.s0*.9,Math.min(cam.s0*12,cam.s*k));
+  cam.s=Math.max(cam.s0*.9,Math.min(cam.s0*zmax(),cam.s*k));
   cam.x=wx-sx/cam.s;cam.y=wy-sy/cam.s;clampCam();dirty=true;
 }
+const zmax=()=>atlas?45:12;
 const toW=(sx,sy)=>({x:sx/cam.s+cam.x,y:sy/cam.s+cam.y});
 const toS=n=>({x:(n.x-cam.x)*cam.s,y:(n.y-cam.y)*cam.s});
 const zr=()=>cam.s/cam.s0;
@@ -415,19 +422,19 @@ function finish(win){
     .map(([b,t])=>`<div><b>${b}</b><span>${t}</span></div>`).join('');
   endAction=()=>gen();$('bAgain').textContent='Main lagi';
   if(stage){
-    const C=cfg.camp,N=C.order.length;
+    const C=cfg.camp,N=window.KAMP.length;
     if(win){
-      C.i=Math.max(C.i,C.order.indexOf(stage.key)+1);save();
-      const nx=M[C.order[C.i]];
+      if(!C.done.includes(stage.key))C.done.push(stage.key);save();
       $('endT').textContent=`${map.name} dikuasai!`;
-      $('endP').textContent=nx?`Tahap ${C.i} dari ${N} selesai. Wilayah berikutnya: ${nx.name}.`:'Semua wilayah sudah kamu taklukkan. Dunia milikmu!';
-      $('bAgain').textContent=nx?`Lanjut ke ${nx.name}`:'Lihat kampanye';
-      endAction=()=>{step=4;showMenu()};
+      $('endP').textContent=C.done.length>=N?'Semua wilayah sudah kamu taklukkan. Dunia milikmu!':`${C.done.length} dari ${N} wilayah dunia sudah kamu kuasai. Pilih sasaran berikutnya di peta dunia.`;
+      $('bAgain').textContent='Kembali ke peta dunia';
+      endAction=()=>enterAtlas();
     }else{
       $('endP').textContent=`Coba lagi ${map.name}. Tips: rebut kota netral terdekat saat gencatan senjata, dan jangan kosongkan kota asalmu.`;
       $('bAgain').textContent='Coba lagi';
     }
   }
+  $('bMenu2').textContent=stage?'Peta dunia':'Ganti negara atau peta';
   $('end').hidden=false;
 }
 let endAction=()=>gen();
@@ -547,6 +554,7 @@ function drawBg(){
 }
 const showName=n=>{const z=zr(),c=map.countries.length;if(c<25)return true;const th=c<60?[0,1.7,1.1,1,1]:[0,4.5,2.8,1.7,1];return z>=th[n.tier]};
 function draw(){
+  if(atlas){drawAtlas();return}
   if(!map)return;
   if(dirty){drawBg();dirty=false}
   ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(bg,0,0);
@@ -622,6 +630,7 @@ function draw(){
 }
 
 function hud(){
+  if(atlas){const N=window.KAMP.length,d=cfg.camp.done.length;$('power').innerHTML=`<i style="width:100%;background:linear-gradient(90deg,${COL[1]} ${d/N*100}%,#1c2830 ${d/N*100}%)">${d} / ${N} wilayah dikuasai</i>`;$('clock').textContent='Peta dunia';return}
   if(!map)return;
   let tot=0;const s=[];
   for(let o=1;o<=players;o++){let v=0;for(const n of nodes)if(n.owner===o)v+=n.n;for(const f of fleets)if(f.owner===o)v+=f.n;s.push([o,v]);tot+=v}
@@ -693,7 +702,7 @@ cv.addEventListener('pointermove',e=>{
   if(pinch&&pts.size===2){
     const[a,b]=[...pts.values()],d=Math.hypot(a.x-b.x,a.y-b.y),m={x:(a.x+b.x)/2,y:(a.y+b.y)/2};
     const w=toW(pinch.m.x,pinch.m.y);
-    cam.s=Math.max(cam.s0*.9,Math.min(cam.s0*12,pinch.s*d/pinch.d));
+    cam.s=Math.max(cam.s0*.9,Math.min(cam.s0*zmax(),pinch.s*d/pinch.d));
     cam.x=w.x-m.x/cam.s;cam.y=w.y-m.y/cam.s;pinch.m=m;pinch.s=cam.s;pinch.d=d;clampCam();dirty=true;return;
   }
   if(!drag){if(e.pointerType==='mouse'&&running)hover=hitNode(p);return}
@@ -713,6 +722,7 @@ function endPtr(e){
   if(pinch){if(pts.size<2)pinch=null;drag=null;return}
   const d=drag;drag=null;if(!d)return;
   if(e.pointerType!=='mouse')hover=-1;
+  if(atlas&&!d.moved&&e.type!=='pointercancel'){atlasTap(p);return}
   if(!running||e.type==='pointercancel')return;
   if(d.mode==='send'&&d.moved){const id=hitNode(p);if(id>=0){const src=new Set(d.src);src.delete(id);if(order(src,id))sel.clear()}return}
   if(d.moved)return;
@@ -747,7 +757,7 @@ $('bResume').onclick=()=>setPause(false);
 $('bSpeed').onclick=()=>{speed=speed===1?2:speed===2?3:1;$('bSpeed').textContent=speed+'×'};
 $('bFull').onclick=()=>{try{const d=document;if(d.fullscreenElement)d.exitFullscreen();else d.documentElement.requestFullscreen?.({navigationUI:'hide'})?.catch(()=>toast('Layar penuh tidak diizinkan di sini.',true))}catch(e){}};
 $('bMenu').onclick=()=>{if(running)paused=true;$('paused').hidden=true;step=1;showMenu()};
-$('bMenu2').onclick=()=>{$('end').hidden=true;step=1;showMenu()};
+$('bMenu2').onclick=()=>{$('end').hidden=true;if(stage){enterAtlas();return}step=1;showMenu()};
 $('bAgain').onclick=()=>{$('end').hidden=true;endAction()};
 $('bBack').onclick=()=>{$('menu').hidden=true;setPause(false)};
 $('bStart').onclick=()=>{stage=null;$('menu').hidden=true;save();gen();Music.level=1;if(cfg.music)Music.start()};
@@ -759,12 +769,10 @@ function seg(el,items,cur,on){
 /* ---------- kampanye: taklukkan dunia tahap demi tahap ---------- */
 function regKamp(){
   for(const k of window.KAMP||[])if(!M[k.key]){MAPS.push(k);M[k.key]=k}
-  // kampanye lama (31 negara): tahap yang sudah dikuasai tetap, negara baru masuk ke urutan
+  // versi lama (urutan tetap) → daftar wilayah yang sudah dikuasai
   const C=cfg.camp;
-  if(C&&C.order&&C.v!==2){
-    const done=C.order.slice(0,C.i).filter(k=>M[k]),st=M[C.order[0]]?.part==='Indonesia'?C.order[0]:window.KAMP.find(k=>k.part==='Indonesia').key;
-    const full=campOrder(st);C.order=[...done,...full.filter(k=>!done.includes(k))];C.i=done.length;C.v=2;save();
-  }
+  if(C&&C.order){cfg.camp={done:C.order.slice(0,C.i).filter(k=>M[k]),v:3};save()}
+  if(!cfg.camp||!cfg.camp.done){cfg.camp={done:[],v:3};save()}
 }
 function ensureKamp(cb){
   if(window.KAMP){regKamp();cb();return}
@@ -772,64 +780,105 @@ function ensureKamp(cb){
   sc.onload=()=>{regKamp();cb()};sc.onerror=()=>toast('Data kampanye gagal dimuat.',true);
   document.body.appendChild(sc);
 }
-const gdist=(a,b)=>Math.hypot((a.c[0]-b.c[0])*Math.cos((a.c[1]+b.c[1])/2*Math.PI/180),a.c[1]-b.c[1]);
-// Urutan: provinsi Indonesia mulai dari pilihanmu, selalu ke yang terdekat; lalu negara-negara dunia.
-function campOrder(startKey){
-  const K=window.KAMP,idn=K.filter(k=>k.part==='Indonesia'),w=K.filter(k=>k.part==='Dunia');
-  const chain=(list,first)=>{const out=[first];let rest=list.filter(k=>k!==first);while(rest.length){const l=out[out.length-1];rest.sort((a,b)=>gdist(l,a)-gdist(l,b));out.push(rest.shift())}return out};
-  const a=chain(idn,idn.find(k=>k.key===startKey)),last=a[a.length-1];
-  return[...a,...chain(w,w.slice().sort((x,y)=>gdist(last,x)-gdist(last,y))[0])].map(k=>k.key);
+/* ---------- peta dunia kampanye: geser, zoom, pilih wilayah ---------- */
+let atlas=null,ATLAS=null,atlasCam=null,atlasCity=null;
+function buildAtlas(){
+  if(ATLAS)return ATLAS;
+  const w=window.KAMPW;
+  ATLAS={W:w.W,H:w.H,land:new Path2D(w.land),sphere:new Path2D(w.sphere),grat:new Path2D(w.grat),
+    regions:w.regions.map(r=>({...r,path:new Path2D(r.p),area:(r.b[2]-r.b[0])*(r.b[3]-r.b[1])}))};
+  return ATLAS;
 }
-let campCity=null,resetArm=false;
-function renderCamp(){
-  const box=$('campBox'),C=cfg.camp;
-  if(!C||!C.order){
-    const idn=window.KAMP.filter(k=>k.part==='Indonesia').sort((a,b)=>a.name.localeCompare(b.name));
-    box.innerHTML=`<p>Mulai dari provinsi mana? Kuasai semua kotanya, lalu lanjut ke provinsi terdekat, sampai seluruh Indonesia, lalu ${window.KAMP.filter(k=>k.part==='Dunia').length} negara di seluruh dunia.</p><div class="seg" id="campStart"></div>`;
-    $('campStart').innerHTML=idn.map(k=>`<button data-v="${esc(k.key)}">${esc(k.name)} <small style="color:var(--dim)">${k.countries.length} kota</small></button>`).join('');
-    $('campStart').querySelectorAll('button').forEach(b=>b.onclick=()=>{cfg.camp={order:campOrder(b.dataset.v),i:0,v:2};save();campCity=null;renderCamp()});
-    return;
+function enterAtlas(sel){
+  ensureKamp(()=>{
+    buildAtlas();
+    running=false;paused=false;Music.level=0;
+    for(const id of['menu','end','paused'])$(id).hidden=true;
+    atlas={sel:sel||null};map=ATLAS;
+    if(atlasCam)Object.assign(cam,atlasCam);
+    else{
+      // awal: tampilkan Indonesia
+      const ids=ATLAS.regions.filter(r=>r.k.startsWith('q-id-'));
+      const x0=Math.min(...ids.map(r=>r.b[0])),y0=Math.min(...ids.map(r=>r.b[1])),x1=Math.max(...ids.map(r=>r.b[2])),y1=Math.max(...ids.map(r=>r.b[3]));
+      cam.s0=Math.min(vw/ATLAS.W,vh/ATLAS.H);
+      cam.s=Math.max(cam.s0,Math.min(vw/((x1-x0)*1.15),vh/((y1-y0)*2.2)));
+      cam.x=(x0+x1)/2-vw/2/cam.s;cam.y=(y0+y1)/2-vh*.3/cam.s;
+    }
+    cam.s0=Math.min(vw/ATLAS.W,vh/ATLAS.H);clampCam();
+    $('atlas').hidden=false;document.body.classList.add('atl');renderAtlas();dirty=true;hud();
+  });
+}
+function exitAtlas(){if(!atlas)return;atlasCam={x:cam.x,y:cam.y,s:cam.s};atlas=null;$('atlas').hidden=true;document.body.classList.remove('atl')}
+function atlasTap(p){
+  const w=toW(p.x,p.y);let hit=null;
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);
+  for(const r of ATLAS.regions)if(ctx.isPointInPath(r.path,w.x,w.y)&&(!hit||r.area<hit.area))hit=r;
+  ctx.restore();
+  if(!hit){let bd=1e9;for(const r of ATLAS.regions){const d=Math.hypot((r.x-w.x)*cam.s,(r.y-w.y)*cam.s);if(d<22&&d<bd){bd=d;hit=r}}}
+  atlas.sel=hit?hit.k:null;atlasCity=null;renderAtlas();
+  if(hit){cam.x=hit.x-vw/2/cam.s;cam.y=hit.y-vh*.28/cam.s;clampCam()}
+  dirty=true;
+}
+function renderAtlas(){
+  const box=$('atlas');
+  if(!atlas.sel){
+    box.innerHTML=`<p style="margin:0 0 8px;font-size:15px">Geser dan zoom peta, lalu <b>ketuk wilayah</b> yang mau dijajah. Biru = milikmu.</p><button class="wide" id="atMenu" style="margin:0;min-height:40px">Menu</button>`;
+    $('atMenu').onclick=()=>{step=1;showMenu()};return;
   }
-  const N=C.order.length;
-  if(C.i>=N){
-    box.innerHTML=`<p><b>Selamat!</b> Seluruh ${N} wilayah sudah kamu taklukkan. Dunia milikmu.</p><button class="wide" id="campReset">Mulai kampanye baru</button>`;
-    $('campReset').onclick=()=>{cfg.camp=null;save();renderCamp()};return;
-  }
-  const r=M[C.order[C.i]],done=C.order.slice(0,C.i).map(k=>M[k]?.name).filter(Boolean),next=C.order.slice(C.i+1,C.i+4).map(k=>M[k]?.name);
-  const mj=majors(prepMap(r.key));if(!mj.includes(campCity))campCity=mj[0];
-  box.innerHTML=`<div class="tahap">Tahap <b>${C.i+1}</b> dari ${N} · ${esc(r.part)}</div>
-    <div class="prog"><i style="width:${C.i/N*100}%"></i></div>
-    <h3 style="margin-top:10px">${esc(r.name)} <small style="font-size:16px;color:var(--dim)">${r.countries.length} kota</small></h3>
-    ${done.length?`<div class="tahap">Sudah dikuasai: ${esc(done.slice(-3).join(', '))}${done.length>3?` dan ${done.length-3} lainnya`:''}</div>`:''}
-    <div class="tahap">Berikutnya: ${esc(next.join(' → ')||'—')}</div>
-    <div class="opt"><label>Kota awalmu</label><div class="seg" id="campMe"></div></div>
-    <div class="opt"><label>Kesulitan</label><div class="seg" id="campDiff"></div></div>
-    <button class="go" id="campGo">Serbu ${esc(r.name)}</button>
-    <button class="wide" id="campReset">Ulang kampanye dari awal</button>`;
-  seg('campMe',mj.map(n=>[n,n]),campCity,v=>{campCity=v});
-  seg('campDiff',Object.entries(DIFF).map(([k,d])=>[k,d.label]),cfg.diff,v=>{cfg.diff=v;save()});
-  $('campGo').onclick=()=>{
-    const n=r.countries.length;
-    stage={key:r.key,me:campCity,ai:n<8?1:n<16?2:3};
-    $('menu').hidden=true;gen();Music.level=1;if(cfg.music)Music.start();
-    toast(`Tahap ${C.i+1}: kuasai seluruh ${r.name}. Musuh: ${fac.slice(2).map(f=>f.name).join(', ')}.`);
+  const r=M[atlas.sel],mj=majors(prepMap(r.key)),own=cfg.camp.done.includes(r.key);
+  if(!mj.includes(atlasCity))atlasCity=mj[0];
+  box.innerHTML=`<div class="atTop"><div><h3>${esc(r.name)}</h3><div class="tahap">${r.countries.length} kota · ${esc(r.part)}${own?' · <b style="color:var(--you)">sudah milikmu</b>':''}</div></div><button class="x" id="atX" aria-label="Tutup">✕</button></div>
+    <div class="lbl">Kota awal</div><div class="seg row" id="atMe"></div>
+    <div class="lbl">Kesulitan</div><div class="seg row" id="atDiff"></div>
+    <button class="go" id="atGo">${own?'Serbu lagi':'Serbu '+esc(r.name)}</button>`;
+  const sg=(el,items,cur,on)=>{$(el).innerHTML=items.map(([v,l])=>`<button data-v="${esc(v)}" class="${String(v)===String(cur)?'on':''}">${esc(l)}</button>`).join('');$(el).querySelectorAll('button').forEach(b=>b.onclick=()=>{on(b.dataset.v);renderAtlas()})};
+  sg('atMe',mj.map(n=>[n,n]),atlasCity,v=>{atlasCity=v});
+  sg('atDiff',Object.entries(DIFF).map(([k,d])=>[k,d.label]),cfg.diff,v=>{cfg.diff=v;save()});
+  $('atX').onclick=()=>{atlas.sel=null;renderAtlas();dirty=true};
+  $('atGo').onclick=()=>{
+    const n=r.countries.length;exitAtlas();
+    stage={key:r.key,me:atlasCity,ai:n<8?1:n<16?2:3};
+    gen();Music.level=1;if(cfg.music)Music.start();
+    toast(`Kuasai seluruh ${r.name}. Musuh: ${fac.slice(2).map(f=>f.name).join(', ')}.`);
   };
-  $('campReset').onclick=()=>{if(!resetArm){resetArm=true;$('campReset').textContent='Ketuk sekali lagi untuk mengulang semuanya';return}
-    resetArm=false;cfg.camp=null;save();renderCamp()};
+}
+function drawAtlas(){
+  const A=ATLAS,s=cam.s;
+  if(dirty){
+    const c=bctx;dirty=false;
+    c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#08151f';c.fillRect(0,0,vw,vh);
+    c.setTransform(dpr*s,0,0,dpr*s,-cam.x*s*dpr,-cam.y*s*dpr);
+    c.fillStyle='#0b1d2a';c.fill(A.sphere);
+    c.strokeStyle='rgba(120,170,200,.08)';c.lineWidth=1/s;c.stroke(A.grat);
+    c.fillStyle='#1c252b';c.fill(A.land);
+    const done=new Set(cfg.camp.done);
+    for(const r of A.regions){c.fillStyle=done.has(r.k)?FILL[1]:'#34414a';c.fill(r.path)}
+    c.strokeStyle='#0a1720';c.lineWidth=.8/s;for(const r of A.regions)c.stroke(r.path);
+    const sel=atlas.sel&&A.regions.find(r=>r.k===atlas.sel);
+    if(sel){c.fillStyle='rgba(255,210,63,.35)';c.fill(sel.path);c.strokeStyle='#ffd23f';c.lineWidth=2.2/s;c.stroke(sel.path)}
+    // nama wilayah yang cukup besar di layar
+    c.textAlign='center';c.textBaseline='middle';c.font=`600 ${11/s}px Saira,sans-serif`;c.lineWidth=3/s;
+    for(const r of A.regions){
+      const wpx=(r.b[2]-r.b[0])*s;if(wpx<34&&r!==sel)continue;
+      const nm=M[r.k]?.name||'';const t=nm.length>18&&wpx<120?nm.split(' & ')[0]:nm;
+      c.strokeStyle='rgba(5,12,18,.85)';c.strokeText(t,r.x,r.y);c.fillStyle=done.has(r.k)?'#cfe6ff':'#dfe8ee';c.fillText(t,r.x,r.y);
+    }
+  }
+  ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(bg,0,0);
 }
 
 // Menu tiga langkah: mode → peta → pihak & kesulitan.
 const MODE_NAME={wilayah:'Antar negara',negara:'Satu negara',kota:'Perang kota'};
 let step=1,menuMode=(M[cfg.map]||MAPS[0]).group;
 function goStep(n){step=n;showMenu()}
-document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>{if(b.dataset.mode==='kampanye'){ensureKamp(()=>goStep(4));return}menuMode=b.dataset.mode;goStep(2)});
+document.querySelectorAll('.modes button').forEach(b=>b.onclick=()=>{if(b.dataset.mode==='kampanye'){ensureKamp(()=>enterAtlas());return}menuMode=b.dataset.mode;goStep(2)});
 document.querySelectorAll('.back').forEach(b=>b.onclick=()=>goStep(+b.dataset.go));
 $('bQuick').onclick=()=>{stage=null;$('bStart').click()};
 function showMenu(){
   $('menu').hidden=false;$('bBack').hidden=!running;
-  for(const i of[1,2,3,4])$('st'+i).hidden=step!==i;
-  if(step===4)renderCamp();
-  $('campSub').textContent=cfg.camp&&cfg.camp.order?`Lanjutkan: tahap ${Math.min(cfg.camp.i+1,cfg.camp.order.length)} dari ${cfg.camp.order.length}`:'Rebut kota demi kota, provinsi demi provinsi, lalu seluruh dunia';
+  exitAtlas();
+  for(const i of[1,2,3])$('st'+i).hidden=step!==i;
+  $('campSub').textContent=cfg.camp&&cfg.camp.done&&cfg.camp.done.length?`Lanjutkan: ${cfg.camp.done.length} wilayah sudah dikuasai`:'Lihat peta dunia, zoom, lalu pilih wilayah yang mau dijajah';
   const mm=prepMap(cfg.map);
   const mj=majors(mm);if(!mj.includes(cfg.me))cfg.me=mj[0];
   const maxAi=Math.min(5,mj.length-1);if(cfg.ai>maxAi)cfg.ai=maxAi;
